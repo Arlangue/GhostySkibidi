@@ -615,6 +615,83 @@ function drawTorch(tc) {
   ctx.restore();
 }
 
+/* Portails hantés : deux anneaux lumineux qui tournent en sens inverse. */
+function drawPortals() {
+  const map = getActiveMapDef();
+  const portals = (map && Array.isArray(map.portals)) ? map.portals : [];
+  if (!portals.length) return;
+  const t = ghostWob * 0.7;
+  ctx.save();
+  for (let i = 0; i < portals.length; i++) {
+    const p = portals[i];
+    const x = p.x, y = p.y;
+    const pulse = 0.88 + 0.12 * Math.sin(t * 2.4 + i * 1.7);
+    const g = ctx.createRadialGradient(x, y, 2, x, y, (PORTAL_RADIUS + 12) * pulse);
+    g.addColorStop(0, "rgba(215,185,255,0.50)");
+    g.addColorStop(0.55, "rgba(140,90,240,0.26)");
+    g.addColorStop(1, "rgba(120,70,220,0)");
+    ctx.fillStyle = g;
+    ctx.beginPath(); ctx.arc(x, y, (PORTAL_RADIUS + 12) * pulse, 0, Math.PI * 2); ctx.fill();
+    ctx.lineCap = "round";
+    ctx.lineWidth = 3;
+    ctx.strokeStyle = "rgba(205,175,255,0.85)";
+    ctx.beginPath(); ctx.arc(x, y, PORTAL_RADIUS * 0.82, t, t + Math.PI * 1.35); ctx.stroke();
+    ctx.strokeStyle = "rgba(120,220,255,0.7)";
+    ctx.beginPath(); ctx.arc(x, y, PORTAL_RADIUS * 0.52, -t * 1.4, -t * 1.4 + Math.PI * 1.15); ctx.stroke();
+    ctx.fillStyle = "rgba(245,235,255,0.95)";
+    ctx.beginPath(); ctx.arc(x, y, 4, 0, Math.PI * 2); ctx.fill();
+  }
+  ctx.restore();
+}
+
+/* Lampadaires : halo chaud quand allumés, simple lanterne éteinte sinon. */
+function drawLamps() {
+  const map = getActiveMapDef();
+  const lamps = (map && Array.isArray(map.lamps)) ? map.lamps : [];
+  if (!lamps.length) return;
+  const t = ghostWob * 0.7;
+  ctx.save();
+  for (let i = 0; i < lamps.length; i++) {
+    const lp = lamps[i];
+    const x = lp.x, y = lp.y;
+    const on = !!lampLit[i];
+    if (on) {
+      const flick = 0.88 + 0.12 * Math.sin(t * 3.1 + i * 2.3) * Math.sin(t * 1.7 + i);
+      const r = LAMP_RADIUS * flick;
+      const g = ctx.createRadialGradient(x, y, 8, x, y, r);
+      g.addColorStop(0, "rgba(255,225,140,0.30)");
+      g.addColorStop(0.45, "rgba(255,190,90,0.14)");
+      g.addColorStop(1, "rgba(255,180,70,0)");
+      ctx.fillStyle = g;
+      ctx.beginPath(); ctx.arc(x, y, r, 0, Math.PI * 2); ctx.fill();
+      ctx.fillStyle = "rgba(255,220,140,0.10)";
+      ctx.beginPath(); ctx.ellipse(x, y + 42, 70 * flick, 30 * flick, 0, 0, Math.PI * 2); ctx.fill();
+    }
+    ctx.fillStyle = "rgba(0,0,0,0.35)";
+    ctx.beginPath(); ctx.ellipse(x, y + 16, 11, 5, 0, 0, Math.PI * 2); ctx.fill();
+    ctx.fillStyle = "#33261e";
+    ctx.beginPath(); ctx.ellipse(x, y + 13, 8, 4, 0, 0, Math.PI * 2); ctx.fill();
+    ctx.fillStyle = "#4a3830";
+    ctx.fillRect(x - 2.5, y - 4, 5, 17);
+    ctx.fillStyle = on ? "#ffe6a0" : "#3a3440";
+    ctx.beginPath(); ctx.rect(x - 7, y - 18, 14, 16); ctx.fill();
+    ctx.strokeStyle = on ? "#fff3c4" : "#5a5364";
+    ctx.lineWidth = 1.5;
+    ctx.strokeRect(x - 7, y - 18, 14, 16);
+    ctx.fillStyle = on ? "#ffd45e" : "#4a4355";
+    ctx.beginPath();
+    ctx.moveTo(x - 10, y - 18);
+    ctx.lineTo(x, y - 27);
+    ctx.lineTo(x + 10, y - 18);
+    ctx.closePath(); ctx.fill();
+    if (on) {
+      ctx.fillStyle = "rgba(255,255,220,0.85)";
+      ctx.beginPath(); ctx.arc(x, y - 10, 3.2, 0, Math.PI * 2); ctx.fill();
+    }
+  }
+  ctx.restore();
+}
+
 function drawMansion() {
   const map = getActiveMapDef();
   const theme = getMapTheme();
@@ -647,6 +724,9 @@ function drawMansion() {
   // 6. torches murales
   const torches = Array.isArray(decor.torches) ? decor.torches : [];
   for (let i = 0; i < torches.length; i++) drawTorch(torches[i]);
+  // 6b. portails hantés et lampadaires
+  drawPortals();
+  drawLamps();
   // 7. vignette adaptée à la taille du monde
   const cx = WORLD_W / 2, cy = WORLD_H / 2;
   const inner = Math.min(WORLD_W, WORLD_H) * 0.12;

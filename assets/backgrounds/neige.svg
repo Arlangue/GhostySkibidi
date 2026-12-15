@@ -1,0 +1,67 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1600 950" width="1600" height="950" preserveAspectRatio="none" role="img" aria-label="Manoir de glace">
+  <defs>
+    <linearGradient id="ne-bg" x1="0" y1="0" x2="0" y2="1">
+      <stop offset="0" stop-color="#0b1a2e"/>
+      <stop offset="0.5" stop-color="#1d3654"/>
+      <stop offset="1" stop-color="#3a5a78"/>
+    </linearGradient>
+    <linearGradient id="ne-ice" x1="0" y1="0" x2="0" y2="1">
+      <stop offset="0" stop-color="#d8f2ff" stop-opacity="0.55"/>
+      <stop offset="0.55" stop-color="#8fc4e8" stop-opacity="0.35"/>
+      <stop offset="1" stop-color="#4a7fa8" stop-opacity="0.25"/>
+    </linearGradient>
+    <linearGradient id="ne-win" x1="0" y1="0" x2="0" y2="1">
+      <stop offset="0" stop-color="#f4fbff"/>
+      <stop offset="0.5" stop-color="#a8d8ff"/>
+      <stop offset="1" stop-color="#4a7fc0"/>
+    </linearGradient>
+    <radialGradient id="ne-moon" cx="0.5" cy="0.45" r="0.55">
+      <stop offset="0" stop-color="#ffffff"/>
+      <stop offset="0.6" stop-color="#d4ecff"/>
+      <stop offset="1" stop-color="#9ac8ff" stop-opacity="0.2"/>
+    </radialGradient>
+    <radialGradient id="ne-glow" cx="0.5" cy="0.5" r="0.5">
+      <stop offset="0" stop-color="#c8e8ff" stop-opacity="0.4"/>
+      <stop offset="0.55" stop-color="#6aa8d8" stop-opacity="0.16"/>
+      <stop offset="1" stop-color="#6aa8d8" stop-opacity="0"/>
+    </radialGradient>
+  </defs>
+  <rect width="1600" height="950" fill="url(#ne-bg)"/>
+  <circle cx="800" cy="170" r="300" fill="url(#ne-glow)"/>
+  <circle cx="800" cy="170" r="92" fill="url(#ne-moon)"/>
+  <!-- vitraux givrés -->
+  <g opacity="0.85">
+    <path d="M170 640 V350 Q170 210 280 170 Q390 210 390 350 V640 Z" fill="url(#ne-win)" stroke="#bfe4ff" stroke-width="9"/>
+    <path d="M280 170 V640 M170 400 H390 M170 520 H390" stroke="#2c4e70" stroke-width="6" opacity="0.8"/>
+    <path d="M1210 640 V350 Q1210 210 1320 170 Q1430 210 1430 350 V640 Z" fill="url(#ne-win)" stroke="#bfe4ff" stroke-width="9"/>
+    <path d="M1320 170 V640 M1210 400 H1430 M1210 520 H1430" stroke="#2c4e70" stroke-width="6" opacity="0.8"/>
+    <path d="M640 600 V330 Q640 200 800 150 Q960 200 960 330 V600 Z" fill="url(#ne-win)" stroke="#bfe4ff" stroke-width="8" opacity="0.7"/>
+    <path d="M800 150 V600 M640 330 H960 M640 450 H960" stroke="#2c4e70" stroke-width="6" opacity="0.75"/>
+  </g>
+  <!-- sol de glace -->
+  <path d="M0 760 Q400 700 800 760 T1600 760 V950 H0 Z" fill="url(#ne-ice)"/>
+  <g stroke="#dff4ff" stroke-width="3" opacity="0.4" fill="none">
+    <path d="M120 820 Q400 780 700 830 T1280 810 M220 880 Q560 840 900 890 T1500 860"/>
+    <path d="M320 790 L360 830 M980 800 L1020 840 M1260 790 L1300 830"/>
+  </g>
+  <!-- flocons -->
+  <g stroke="#e8f6ff" stroke-width="4" stroke-linecap="round" opacity="0.6">
+    <path d="M140 120 V180 M112 135 L168 165 M112 165 L168 135"/>
+    <path d="M1450 100 V160 M1422 115 L1478 145 M1422 145 L1478 115"/>
+    <path d="M520 80 V120 M502 90 L538 110 M502 110 L538 90" opacity="0.7"/>
+    <path d="M1080 110 V150 M1062 120 L1098 140 M1098 120 L1062 140" opacity="0.7"/>
+    <path d="M1180 700 V748 M1156 712 L1204 736 M1156 736 L1204 712" opacity="0.5"/>
+    <path d="M360 690 V738 M336 702 L384 726 M336 726 L384 702" opacity="0.5"/>
+  </g>
+  <!-- stalactites -->
+  <g fill="#cfeaff" opacity="0.6">
+    <path d="M80 0 L100 70 L120 0 Z"/><path d="M400 0 L422 90 L444 0 Z"/>
+    <path d="M1150 0 L1172 80 L1194 0 Z"/><path d="M1480 0 L1502 60 L1524 0 Z"/>
+  </g>
+  <radialGradient id="ne-vig" cx="0.5" cy="0.48" r="0.72">
+    <stop offset="0" stop-color="#020814" stop-opacity="0"/>
+    <stop offset="0.62" stop-color="#020814" stop-opacity="0.14"/>
+    <stop offset="1" stop-color="#020814" stop-opacity="0.72"/>
+  </radialGradient>
+  <rect width="1600" height="950" fill="url(#ne-vig)"/>
+</svg>

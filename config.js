@@ -892,6 +892,106 @@ const MAP_DEFS = {
       ],
     },
   },
+  neige: {
+    id: "neige", name: "Manoir de Glace", w: 1600, h: 950, wall: 28,
+    slippery: true,
+    theme: {
+      bgTop: "#081626", bgBottom: "#2a4664", bgGlow: "rgba(160,215,255,0.18)",
+      floorA: "#1b3247", floorB: "#25465f",
+      wall: "#36546c", wallEdge: "rgba(190,235,255,0.4)", wallTrim: "rgba(230,248,255,0.14)",
+      wallInner: "rgba(80,125,155,0.5)", wallOutline: "rgba(40,70,95,0.9)",
+      fog: ["#8fd0ff", "#5f8fc0"], vignette: "rgba(0,6,16,0.60)",
+      bgImage: "assets/backgrounds/neige.svg",
+    },
+    obstacles: [
+      // Murs asymétriques : trois pièces à gauche, grand hall glacé, trois pièces à droite
+      { x: 480, y: 28, w: 24, h: 92, type: "wall" },   // 28→120
+      { x: 480, y: 200, w: 24, h: 250, type: "wall" }, // 200→450 (porte 120→200)
+      { x: 480, y: 530, w: 24, h: 120, type: "wall" }, // 530→650 (porte 450→530)
+      { x: 480, y: 730, w: 24, h: 192, type: "wall" }, // 730→922 (porte 650→730)
+      { x: 28, y: 360, w: 152, h: 24, type: "wall" },  // 28→180
+      { x: 260, y: 360, w: 244, h: 24, type: "wall" }, // 260→504 (porte 180→260)
+      { x: 28, y: 620, w: 312, h: 24, type: "wall" },  // 28→340
+      { x: 420, y: 620, w: 84, h: 24, type: "wall" },  // 420→504 (porte 340→420)
+      { x: 1120, y: 28, w: 24, h: 112, type: "wall" }, // 28→140
+      { x: 1120, y: 220, w: 24, h: 200, type: "wall" },// 220→420 (porte 140→220)
+      { x: 1120, y: 500, w: 24, h: 160, type: "wall" },// 500→660 (porte 420→500)
+      { x: 1120, y: 730, w: 24, h: 192, type: "wall" },// 730→922 (porte 660→730)
+      { x: 1144, y: 320, w: 196, h: 24, type: "wall" },// 1144→1340
+      { x: 1420, y: 320, w: 152, h: 24, type: "wall" },// 1420→1572 (porte 1340→1420)
+      { x: 1144, y: 600, w: 56, h: 24, type: "wall" }, // 1144→1200
+      { x: 1280, y: 600, w: 292, h: 24, type: "wall" },// 1280→1572 (porte 1200→1280)
+      { x: 504, y: 760, w: 256, h: 24, type: "wall" }, // 504→760
+      { x: 840, y: 760, w: 280, h: 24, type: "wall" }, // 840→1120 (porte 760→840)
+      // Pièce nord-ouest
+      { x: 55, y: 28, w: 170, h: 32, type: "shelf" },
+      { x: 90, y: 160, w: 130, h: 52, type: "table" },
+      { x: 360, y: 90, w: 46, h: 46, type: "crate" },
+      { x: 390, y: 250, w: 42, h: 42, type: "pillar" },
+      // Pièce ouest centrale
+      { x: 100, y: 430, w: 140, h: 48, type: "sofa" },
+      { x: 300, y: 460, w: 120, h: 48, type: "table" },
+      { x: 120, y: 550, w: 46, h: 46, type: "crate" },
+      { x: 400, y: 540, w: 40, h: 40, type: "pillar" },
+      // Pièce sud-ouest
+      { x: 100, y: 850, w: 150, h: 50, type: "fireplace" },
+      { x: 300, y: 690, w: 130, h: 48, type: "table" },
+      { x: 420, y: 820, w: 46, h: 46, type: "crate" },
+      { x: 90, y: 710, w: 40, h: 40, type: "pillar" },
+      // Grand hall glacé
+      { x: 800, y: 40, w: 42, h: 42, type: "statue" },
+      { x: 600, y: 110, w: 40, h: 40, type: "pillar" },
+      { x: 1000, y: 110, w: 40, h: 40, type: "pillar" },
+      { x: 740, y: 260, w: 150, h: 46, type: "table" },
+      { x: 560, y: 480, w: 48, h: 48, type: "crate" },
+      { x: 1040, y: 300, w: 32, h: 110, type: "shelf" },
+      { x: 900, y: 620, w: 42, h: 42, type: "statue" },
+      // Pièce sud centrale
+      { x: 580, y: 830, w: 46, h: 46, type: "crate" },
+      { x: 1020, y: 830, w: 40, h: 40, type: "pillar" },
+      { x: 840, y: 860, w: 130, h: 46, type: "table" },
+      // Pièce nord-est
+      { x: 1240, y: 28, w: 180, h: 32, type: "shelf" },
+      { x: 1320, y: 130, w: 140, h: 50, type: "table" },
+      { x: 1520, y: 230, w: 44, h: 44, type: "crate" },
+      { x: 1200, y: 200, w: 40, h: 40, type: "pillar" },
+      // Pièce est centrale
+      { x: 1180, y: 380, w: 140, h: 48, type: "sofa" },
+      { x: 1420, y: 400, w: 120, h: 48, type: "table" },
+      { x: 1440, y: 540, w: 46, h: 46, type: "crate" },
+      { x: 1220, y: 520, w: 40, h: 40, type: "pillar" },
+      // Pièce sud-est
+      { x: 1320, y: 850, w: 150, h: 48, type: "fireplace" },
+      { x: 1200, y: 690, w: 130, h: 48, type: "table" },
+      { x: 1500, y: 700, w: 44, h: 44, type: "crate" },
+      { x: 1480, y: 820, w: 40, h: 40, type: "pillar" },
+    ],
+    spawns: {
+      ghost: { x: 820, y: 560 },
+      trackers: [{ x: 260, y: 180 }, { x: 820, y: 180 }, { x: 1500, y: 110 }, { x: 720, y: 850 }],
+      ring: { rx: 350, ry: 240 },
+    },
+    portals: [{ x: 700, y: 560 }, { x: 1420, y: 780 }],
+    lamps: [{ x: 700, y: 420 }, { x: 1320, y: 500 }],
+    decor: {
+      rugs: [
+        { x: 70, y: 100, w: 330, h: 200, fill: "rgba(120,180,225,0.20)", stroke: "rgba(190,230,255,0.22)" },
+        { x: 540, y: 340, w: 520, h: 320, fill: "rgba(130,195,240,0.18)", stroke: "rgba(200,235,255,0.20)" },
+        { x: 1190, y: 80, w: 300, h: 170, fill: "rgba(120,180,225,0.18)", stroke: "rgba(190,230,255,0.20)" },
+        { x: 1190, y: 400, w: 320, h: 160, fill: "rgba(120,180,225,0.18)", stroke: "rgba(190,230,255,0.20)" },
+        { x: 1190, y: 680, w: 320, h: 190, fill: "rgba(120,180,225,0.18)", stroke: "rgba(190,230,255,0.20)" },
+      ],
+      torches: [
+        { x: 440, y: 14 }, { x: 1180, y: 14 }, { x: 440, y: 936 }, { x: 1180, y: 936 },
+        { x: 14, y: 300 }, { x: 14, y: 780 }, { x: 1586, y: 300 }, { x: 1586, y: 780 },
+        { x: 900, y: 372 }, { x: 1360, y: 612 }, { x: 900, y: 772 },
+      ],
+      beams: [
+        { x1: 560, x2: 740, x3: 960, x4: 660 },
+        { x1: 1020, x2: 1180, x3: 1360, x4: 1100 },
+      ],
+    },
+  },
 };
 const DEFAULT_MAP_ID = "manoir";
 let selectedMapId = DEFAULT_MAP_ID;   // carte choisie par l'hôte (synchronisée aux invités)
