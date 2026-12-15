@@ -12,6 +12,9 @@ function hostSimulate(dt) {
     return;
   }
   timeLeft -= dt;
+  // Portails hantés : déplacement aléatoire toutes les 30 s.
+  portalRelocateCd -= dt;
+  if (portalRelocateCd <= 0) relocatePortals(true);
   revealedT = Math.max(0, revealedT - dt);
   lightFlashReveal = Math.max(0, lightFlashReveal - dt);
 
@@ -450,6 +453,41 @@ function applyRoles(d) {
   if (!d.silent) showToast("🔄 Rôles échangés : " + ghostName + " est le Fantôme Or !");
 }
 
+/* ----- Portails hantés : placement aléatoire + déplacement périodique ----- */
+function pickRandomPortals() {
+  const lamps = (ACTIVE_MAP && Array.isArray(ACTIVE_MAP.lamps)) ? ACTIVE_MAP.lamps : [];
+  const out = [];
+  for (let tries = 0; tries < 240 && out.length < 2; tries++) {
+    const spot = findRandomFreeSpot(140, (x, y) => {
+      for (const o of out) if (dist(x, y, o.x, o.y) < 360) return false;
+      for (const l of lamps) if (dist(x, y, l.x, l.y) < 100) return false;
+      return true;
+    });
+    if (spot) out.push(spot);
+  }
+  return out.length === 2 ? out : null;
+}
+function relocatePortals(announce = true) {
+  const picked = pickRandomPortals();
+  portalRelocateCd = PORTAL_RELOCATE_INTERVAL;
+  if (!picked) return;
+  activePortals = picked;
+  if (announce) {
+    broadcastToAll({ type: "portals", portals: activePortals.map((p) => ({ x: p.x, y: p.y })) });
+    onPortalsRelocatedEvent(activePortals, true);
+  }
+}
+function onPortalsRelocatedEvent(list, announce = true) {
+  if (announce) {
+    showToast("🌀 Les portails hantés se déplacent !");
+    beep(520, 0.12, "sine", 0.08, 940);
+  }
+  if (!Array.isArray(list)) return;
+  for (const p of list) {
+    if (typeof fxRing === "function") fxRing(p.x, p.y, 10, 70, 0.55, "#b06cff", 4);
+  }
+}
+
 /* ----- Snapshot / apply (réseau) ----- */
 function worldSnapshot() {
   const gp = players[ghostId];
@@ -474,6 +512,7 @@ function worldSnapshot() {
   }));
   return {
     phase, mapId: ACTIVE_MAP.id, timeLeft, countdown: startCountdown, lampLit: lampLit.map((v) => !!v), ghost, trackers, ghostName, ghostId, epoch: posEpoch,
+    portals: activePortals.map((p) => ({ x: p.x, y: p.y })),
     golden: goldenBatteries.map((b) => ({ id: b.id, x: b.x, y: b.y })),
     heals: ghostHeals.map((h) => ({ id: h.id, x: h.x, y: h.y })),
     mega: megaItem ? { x: megaItem.x, y: megaItem.y } : null,
@@ -486,6 +525,7 @@ function applyWorld(d) {
   phase = d.phase; timeLeft = d.timeLeft;
   startCountdown = Number(d.countdown) > 0 ? Number(d.countdown) : 0;
   if (Array.isArray(d.lampLit)) lampLit = d.lampLit.map((v) => !!v);
+  if (Array.isArray(d.portals)) activePortals = d.portals.map((p) => ({ x: p.x, y: p.y }));
   ghostHealth = d.ghost.health; ghostMaxHealth = d.ghost.maxHealth;
   const prevVisible = ghostVisible;
   ghostVisible = d.ghost.visible;
@@ -578,7 +618,7 @@ function startMatch() {
   if (ghostPick) { ghostId = ghostPick.id; ghostName = ghostPick.name; }
   else { ghostId = null; ghostName = ""; }
 
-  // La vie max du Fantôme dépend du nombre de Traqueurs (1→100, 2→150, 3→200, 4→250).
+  // La vie max du Fantôme dépend du nombre de Traqueurs (1→90, 2→140, 3→190, 4→240).
   ghostMaxHealth = computeGhostMaxHealth(trackers.length);
   ghostHealth = ghostMaxHealth;
   timeLeft = MATCH_TIME; revealedT = 0;
@@ -609,6 +649,8 @@ function startMatch() {
     const sp = getTrackerSpawn(i, trackers.length);
     t.x = sp.x; t.y = sp.y; t.rx = t.x; t.ry = t.y;
   });
+  // Portails : position aléatoire à chaque début de partie, puis toutes les 30 s.
+  relocatePortals(false);
   spawnGoldenBattery(false);
   spawnGoldenBattery(false);
   spawnGhostHeal(false);

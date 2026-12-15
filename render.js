@@ -618,7 +618,9 @@ function drawTorch(tc) {
 /* Portails hantés : deux anneaux lumineux qui tournent en sens inverse. */
 function drawPortals() {
   const map = getActiveMapDef();
-  const portals = (map && Array.isArray(map.portals)) ? map.portals : [];
+  const portals = (typeof activePortals !== "undefined" && Array.isArray(activePortals) && activePortals.length)
+    ? activePortals
+    : ((map && Array.isArray(map.portals)) ? map.portals : []);
   if (!portals.length) return;
   const t = ghostWob * 0.7;
   ctx.save();

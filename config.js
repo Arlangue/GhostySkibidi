@@ -7,8 +7,8 @@
 let WORLD_W = 1600, WORLD_H = 1000, WALL = 26;     // grands manoirs (défini par la carte active, cf. MAP_DEFS)
 const MOVE_SPEED = 200;
 const MATCH_TIME = 300;          // 5 minutes
-const GHOST_HP = 100;
-const GHOST_HP_PER_TRACKER = 50; // vie supplémentaire par Traqueur au-delà du premier (1→100, 2→150, 3→200, 4→250)
+const GHOST_HP = 90;
+const GHOST_HP_PER_TRACKER = 50; // vie supplémentaire par Traqueur au-delà du premier (1→90, 2→140, 3→190, 4→240)
 const TRACKER_DPS = 14;          // dégâts/seconde quand la lumière touche
 const FLASH_RANGE = 250, CONE_HALF = 0.5;
 const FLASH_RANGE_MIN_MULT = 0.4; // portée restante à batterie vide (40 % de la portée max)
@@ -26,6 +26,7 @@ const REVEAL_TIME = 0.7;         // le fantôme reste visible après avoir été
 const NETWORK_MS = 33;
 const START_COUNTDOWN = 3;       // compte à rebours (s) avant le début effectif de chaque manche
 const PORTAL_RADIUS = 26, PORTAL_COOLDOWN = 1.2; // portails hantés : rayon d'activation + anti-rebond
+const PORTAL_RELOCATE_INTERVAL = 30;             // secondes entre deux déplacements aléatoires des portails
 const LAMP_RADIUS = 160, LAMP_REVEAL_TIME = 0.35; // lampadaires : révèlent le Fantôme tant qu'il est dans leur lumière
 const LAMP_TOGGLE_MIN = 4, LAMP_TOGGLE_MAX = 9;   // durée aléatoire entre deux basculements allumé/éteint
 const MAX_TRACKERS = 4;
@@ -143,40 +144,25 @@ const MAP_DEFS = {
       { x: 1264, y: 860, w: 24, h: 140, type: "wall" }, // 860→1000
       // Aile nord-ouest
       { x: 60, y: 26, w: 190, h: 34, type: "shelf" },
-      { x: 26, y: 120, w: 30, h: 130, type: "shelf" },
       { x: 120, y: 170, w: 140, h: 58, type: "table" },
       { x: 420, y: 70, w: 52, h: 52, type: "crate" },
-      { x: 400, y: 300, w: 42, h: 42, type: "pillar" },
       // Aile sud-ouest
       { x: 140, y: 902, w: 170, h: 56, type: "fireplace" },
-      { x: 310, y: 640, w: 150, h: 54, type: "sofa" },
       { x: 60, y: 710, w: 130, h: 56, type: "table" },
-      { x: 440, y: 740, w: 40, h: 40, type: "pillar" },
-      { x: 100, y: 840, w: 50, h: 50, type: "crate" },
       // Salle centrale nord
       { x: 778, y: 26, w: 44, h: 44, type: "statue" },
       { x: 450, y: 140, w: 46, h: 46, type: "pillar" },
-      { x: 968, y: 130, w: 46, h: 46, type: "pillar" },
-      { x: 700, y: 290, w: 120, h: 42, type: "table" },
-      { x: 544, y: 70, w: 30, h: 110, type: "shelf" },
       // Salle centrale sud
-      { x: 778, y: 904, w: 44, h: 44, type: "statue" },
-      { x: 540, y: 690, w: 46, h: 46, type: "pillar" },
       { x: 968, y: 690, w: 46, h: 46, type: "pillar" },
       { x: 700, y: 830, w: 120, h: 42, type: "table" },
-      { x: 1026, y: 680, w: 30, h: 110, type: "shelf" },
       // Aile nord-est
       { x: 1330, y: 26, w: 190, h: 34, type: "shelf" },
-      { x: 1300, y: 160, w: 150, h: 58, type: "table" },
       { x: 1110, y: 80, w: 52, h: 52, type: "crate" },
       { x: 1180, y: 250, w: 42, h: 42, type: "pillar" },
-      { x: 1544, y: 120, w: 30, h: 130, type: "shelf" },
       // Aile sud-est
-      { x: 1290, y: 902, w: 170, h: 56, type: "fireplace" },
       { x: 1080, y: 700, w: 150, h: 54, type: "sofa" },
       { x: 1420, y: 710, w: 120, h: 56, type: "table" },
-      { x: 1120, y: 780, w: 40, h: 40, type: "pillar" },
-      { x: 1460, y: 840, w: 50, h: 50, type: "crate" },
+      { x: 1290, y: 902, w: 170, h: 56, type: "fireplace" },
     ],
     spawns: {
       ghost: { x: 800, y: 512 },
@@ -188,17 +174,13 @@ const MAP_DEFS = {
     decor: {
       rugs: [
         { x: 610, y: 90, w: 380, h: 270, fill: "rgba(120,40,60,0.30)", stroke: "rgba(210,130,150,0.30)" },
-        { x: 120, y: 120, w: 280, h: 220, fill: "rgba(50,80,140,0.20)", stroke: "rgba(120,160,230,0.22)" },
-        { x: 1200, y: 120, w: 280, h: 220, fill: "rgba(50,80,140,0.20)", stroke: "rgba(120,160,230,0.22)" },
-        { x: 110, y: 650, w: 300, h: 220, fill: "rgba(90,50,130,0.22)", stroke: "rgba(180,130,230,0.22)" },
-        { x: 620, y: 630, w: 360, h: 230, fill: "rgba(90,50,130,0.22)", stroke: "rgba(180,130,230,0.22)" },
-        { x: 1210, y: 650, w: 290, h: 220, fill: "rgba(90,50,130,0.22)", stroke: "rgba(180,130,230,0.22)" },
-        { x: 420, y: 468, w: 760, h: 84, fill: "rgba(140,60,80,0.22)", stroke: "rgba(220,150,160,0.24)" },
+        { x: 90, y: 650, w: 340, h: 200, fill: "rgba(90,50,130,0.22)", stroke: "rgba(180,130,230,0.22)" },
+        { x: 1180, y: 110, w: 300, h: 180, fill: "rgba(50,80,140,0.20)", stroke: "rgba(120,160,230,0.22)" },
       ],
       torches: [
-        { x: 430, y: 13 }, { x: 1170, y: 13 }, { x: 430, y: 987 }, { x: 1170, y: 987 },
-        { x: 13, y: 360 }, { x: 13, y: 680 }, { x: 1587, y: 360 }, { x: 1587, y: 680 },
-        { x: 390, y: 442 }, { x: 1210, y: 442 }, { x: 390, y: 582 }, { x: 1210, y: 582 },
+        { x: 430, y: 13 }, { x: 1170, y: 13 },
+        { x: 13, y: 680 }, { x: 1587, y: 360 },
+        { x: 390, y: 582 }, { x: 1210, y: 442 },
       ],
       beams: [
         { x1: 560, x2: 760, x3: 980, x4: 620 },
@@ -236,33 +218,21 @@ const MAP_DEFS = {
       { x: 1120, y: 720, w: 120, h: 24, type: "wall" }, // 1120→1240 (porte 1040→1120)
       // Salle nord-ouest
       { x: 60, y: 30, w: 240, h: 38, type: "shelf" },
-      { x: 280, y: 90, w: 46, h: 46, type: "pillar" },
-      { x: 540, y: 90, w: 52, h: 52, type: "crate" },
       { x: 120, y: 200, w: 140, h: 58, type: "table" },
+      { x: 540, y: 90, w: 52, h: 52, type: "crate" },
       // Salle ouest centrale
       { x: 140, y: 400, w: 150, h: 62, type: "table" },
-      { x: 540, y: 370, w: 52, h: 52, type: "crate" },
-      { x: 180, y: 500, w: 44, h: 44, type: "pillar" },
-      { x: 680, y: 500, w: 44, h: 44, type: "statue" },
       // Salle sud-ouest
       { x: 150, y: 834, w: 180, h: 56, type: "fireplace" },
       { x: 420, y: 810, w: 160, h: 54, type: "sofa" },
-      { x: 120, y: 700, w: 130, h: 56, type: "table" },
-      { x: 540, y: 660, w: 52, h: 52, type: "crate" },
       // Salle nord-est
       { x: 1300, y: 30, w: 260, h: 38, type: "shelf" },
-      { x: 1380, y: 100, w: 46, h: 46, type: "pillar" },
       { x: 1450, y: 190, w: 140, h: 58, type: "table" },
-      { x: 1660, y: 120, w: 52, h: 52, type: "crate" },
       // Salle est centrale
       { x: 1500, y: 460, w: 150, h: 62, type: "table" },
-      { x: 1120, y: 360, w: 52, h: 52, type: "crate" },
       { x: 1680, y: 540, w: 44, h: 44, type: "pillar" },
-      { x: 1080, y: 500, w: 44, h: 44, type: "statue" },
       // Salle sud-est
       { x: 1440, y: 834, w: 180, h: 56, type: "fireplace" },
-      { x: 1050, y: 812, w: 160, h: 54, type: "sofa" },
-      { x: 1540, y: 700, w: 130, h: 56, type: "table" },
       { x: 1000, y: 640, w: 52, h: 52, type: "crate" },
     ],
     spawns: {
@@ -275,16 +245,12 @@ const MAP_DEFS = {
     decor: {
       rugs: [
         { x: 140, y: 80, w: 280, h: 170, fill: "rgba(30,90,110,0.28)", stroke: "rgba(90,190,210,0.28)" },
-        { x: 110, y: 360, w: 300, h: 200, fill: "rgba(60,110,80,0.22)", stroke: "rgba(130,210,150,0.24)" },
         { x: 100, y: 660, w: 340, h: 150, fill: "rgba(110,70,40,0.24)", stroke: "rgba(210,150,90,0.24)" },
-        { x: 1360, y: 80, w: 280, h: 170, fill: "rgba(30,90,110,0.28)", stroke: "rgba(90,190,210,0.28)" },
         { x: 1370, y: 360, w: 280, h: 200, fill: "rgba(60,110,80,0.22)", stroke: "rgba(130,210,150,0.24)" },
-        { x: 1300, y: 660, w: 340, h: 150, fill: "rgba(110,70,40,0.24)", stroke: "rgba(210,150,90,0.24)" },
-        { x: 870, y: 260, w: 60, h: 330, fill: "rgba(70,130,150,0.22)", stroke: "rgba(140,220,230,0.24)" },
       ],
       torches: [
-        { x: 520, y: 15 }, { x: 1280, y: 15 }, { x: 520, y: 905 }, { x: 1280, y: 905 },
-        { x: 15, y: 300 }, { x: 15, y: 640 }, { x: 1785, y: 300 }, { x: 1785, y: 640 },
+        { x: 520, y: 15 }, { x: 1280, y: 15 }, { x: 520, y: 905 },
+        { x: 15, y: 300 }, { x: 1785, y: 640 },
       ],
       beams: [
         { x1: 560, x2: 760, x3: 1040, x4: 700 },
@@ -324,22 +290,14 @@ const MAP_DEFS = {
       // Coin nord-ouest
       { x: 60, y: 28, w: 200, h: 34, type: "shelf" },
       { x: 100, y: 150, w: 150, h: 56, type: "table" },
-      { x: 400, y: 80, w: 52, h: 52, type: "crate" },
-      { x: 410, y: 250, w: 44, h: 44, type: "pillar" },
       // Coin nord-est
-      { x: 1100, y: 28, w: 200, h: 34, type: "shelf" },
-      { x: 1130, y: 150, w: 140, h: 56, type: "table" },
       { x: 800, y: 80, w: 52, h: 52, type: "crate" },
       { x: 850, y: 270, w: 44, h: 44, type: "statue" },
       // Coin sud-ouest
       { x: 120, y: 816, w: 170, h: 56, type: "fireplace" },
-      { x: 110, y: 580, w: 150, h: 54, type: "sofa" },
       { x: 80, y: 660, w: 120, h: 54, type: "table" },
-      { x: 400, y: 760, w: 52, h: 52, type: "crate" },
       // Coin sud-est
-      { x: 1120, y: 816, w: 170, h: 56, type: "fireplace" },
       { x: 1100, y: 650, w: 150, h: 54, type: "sofa" },
-      { x: 1200, y: 720, w: 120, h: 54, type: "table" },
       { x: 1000, y: 760, w: 52, h: 52, type: "crate" },
     ],
     spawns: {
@@ -352,15 +310,12 @@ const MAP_DEFS = {
     decor: {
       rugs: [
         { x: 80, y: 120, w: 300, h: 200, fill: "rgba(40,100,140,0.26)", stroke: "rgba(110,200,235,0.26)" },
-        { x: 1000, y: 120, w: 300, h: 200, fill: "rgba(40,100,140,0.26)", stroke: "rgba(110,200,235,0.26)" },
-        { x: 80, y: 620, w: 300, h: 200, fill: "rgba(50,90,110,0.24)", stroke: "rgba(120,190,210,0.24)" },
         { x: 1000, y: 620, w: 300, h: 200, fill: "rgba(50,90,110,0.24)", stroke: "rgba(120,190,210,0.24)" },
         { x: 200, y: 414, w: 1000, h: 72, fill: "rgba(70,110,150,0.20)", stroke: "rgba(140,200,240,0.22)" },
       ],
       torches: [
-        { x: 350, y: 14 }, { x: 1050, y: 14 }, { x: 350, y: 886 }, { x: 1050, y: 886 },
-        { x: 14, y: 250 }, { x: 14, y: 650 }, { x: 1386, y: 250 }, { x: 1386, y: 650 },
-        { x: 500, y: 388 }, { x: 900, y: 388 }, { x: 500, y: 512 }, { x: 900, y: 512 },
+        { x: 350, y: 14 }, { x: 1050, y: 14 },
+        { x: 350, y: 886 }, { x: 14, y: 650 }, { x: 1386, y: 250 }, { x: 900, y: 512 },
       ],
       beams: [
         { x1: 320, x2: 560, x3: 760, x4: 420 },
@@ -404,39 +359,28 @@ const MAP_DEFS = {
       // Salle nord-ouest extérieure
       { x: 60, y: 26, w: 160, h: 32, type: "shelf" },
       { x: 100, y: 180, w: 130, h: 54, type: "table" },
-      { x: 300, y: 300, w: 48, h: 48, type: "crate" },
       // Salle nord-ouest intérieure
       { x: 620, y: 26, w: 42, h: 42, type: "statue" },
-      { x: 570, y: 150, w: 44, h: 44, type: "pillar" },
       { x: 760, y: 120, w: 44, h: 44, type: "pillar" },
       { x: 580, y: 300, w: 120, h: 44, type: "table" },
       // Salle sud-ouest extérieure
       { x: 110, y: 916, w: 150, h: 52, type: "fireplace" },
       { x: 240, y: 740, w: 130, h: 50, type: "sofa" },
-      { x: 70, y: 760, w: 110, h: 52, type: "table" },
       // Salle sud-ouest intérieure
-      { x: 640, y: 918, w: 42, h: 42, type: "statue" },
       { x: 580, y: 690, w: 44, h: 44, type: "pillar" },
-      { x: 760, y: 690, w: 44, h: 44, type: "pillar" },
       { x: 640, y: 760, w: 48, h: 48, type: "crate" },
       // Salle nord-est intérieure
       { x: 1280, y: 26, w: 160, h: 32, type: "shelf" },
-      { x: 1180, y: 26, w: 42, h: 42, type: "statue" },
       { x: 1120, y: 120, w: 44, h: 44, type: "pillar" },
       { x: 1240, y: 280, w: 120, h: 44, type: "table" },
       // Salle nord-est extérieure
-      { x: 1640, y: 26, w: 190, h: 32, type: "shelf" },
       { x: 1620, y: 180, w: 130, h: 54, type: "table" },
       { x: 1680, y: 300, w: 48, h: 48, type: "crate" },
       // Salle sud-est intérieure
       { x: 1160, y: 916, w: 150, h: 52, type: "fireplace" },
-      { x: 1200, y: 640, w: 130, h: 50, type: "sofa" },
       { x: 1180, y: 720, w: 110, h: 52, type: "table" },
-      { x: 1340, y: 820, w: 48, h: 48, type: "crate" },
       // Salle sud-est extérieure
-      { x: 1620, y: 916, w: 150, h: 52, type: "fireplace" },
       { x: 1640, y: 620, w: 130, h: 50, type: "sofa" },
-      { x: 1640, y: 760, w: 110, h: 52, type: "table" },
       { x: 1780, y: 760, w: 48, h: 48, type: "crate" },
     ],
     spawns: {
@@ -449,19 +393,14 @@ const MAP_DEFS = {
     decor: {
       rugs: [
         { x: 70, y: 110, w: 280, h: 220, fill: "rgba(120,90,40,0.24)", stroke: "rgba(220,180,100,0.24)" },
-        { x: 500, y: 90, w: 290, h: 250, fill: "rgba(90,100,50,0.22)", stroke: "rgba(180,200,110,0.22)" },
         { x: 1100, y: 90, w: 290, h: 250, fill: "rgba(90,100,50,0.22)", stroke: "rgba(180,200,110,0.22)" },
-        { x: 1520, y: 110, w: 300, h: 220, fill: "rgba(120,90,40,0.24)", stroke: "rgba(220,180,100,0.24)" },
-        { x: 70, y: 620, w: 290, h: 250, fill: "rgba(110,80,45,0.22)", stroke: "rgba(210,165,95,0.22)" },
         { x: 500, y: 620, w: 290, h: 250, fill: "rgba(80,95,50,0.22)", stroke: "rgba(165,195,105,0.22)" },
-        { x: 1100, y: 620, w: 290, h: 250, fill: "rgba(80,95,50,0.22)", stroke: "rgba(165,195,105,0.22)" },
         { x: 1520, y: 620, w: 300, h: 250, fill: "rgba(110,80,45,0.22)", stroke: "rgba(210,165,95,0.22)" },
         { x: 260, y: 452, w: 1380, h: 80, fill: "rgba(120,95,45,0.18)", stroke: "rgba(205,170,95,0.20)" },
       ],
       torches: [
-        { x: 450, y: 13 }, { x: 1450, y: 13 }, { x: 450, y: 987 }, { x: 1450, y: 987 },
-        { x: 13, y: 300 }, { x: 13, y: 700 }, { x: 1887, y: 300 }, { x: 1887, y: 700 },
-        { x: 600, y: 428 }, { x: 1300, y: 428 }, { x: 600, y: 572 }, { x: 1300, y: 572 },
+        { x: 450, y: 13 }, { x: 1450, y: 13 }, { x: 450, y: 987 },
+        { x: 13, y: 700 }, { x: 1887, y: 300 }, { x: 600, y: 572 }, { x: 1300, y: 428 },
       ],
       beams: [
         { x1: 480, x2: 700, x3: 950, x4: 560 },
@@ -501,41 +440,26 @@ const MAP_DEFS = {
       // Aile nord-ouest
       { x: 50, y: 26, w: 180, h: 32, type: "shelf" },
       { x: 90, y: 170, w: 140, h: 54, type: "table" },
-      { x: 340, y: 90, w: 48, h: 48, type: "crate" },
-      { x: 360, y: 240, w: 42, h: 42, type: "pillar" },
       // Aile ouest centrale
       { x: 80, y: 400, w: 140, h: 48, type: "sofa" },
       { x: 330, y: 470, w: 46, h: 46, type: "crate" },
-      { x: 160, y: 520, w: 120, h: 48, type: "table" },
       // Aile sud-ouest
       { x: 90, y: 806, w: 150, h: 50, type: "fireplace" },
       { x: 300, y: 690, w: 130, h: 50, type: "table" },
-      { x: 160, y: 720, w: 42, h: 42, type: "pillar" },
-      { x: 390, y: 800, w: 46, h: 46, type: "crate" },
       // Centre
       { x: 740, y: 40, w: 42, h: 42, type: "statue" },
-      { x: 580, y: 120, w: 42, h: 42, type: "pillar" },
       { x: 600, y: 330, w: 130, h: 46, type: "table" },
       { x: 940, y: 80, w: 32, h: 110, type: "shelf" },
-      { x: 880, y: 480, w: 48, h: 48, type: "crate" },
-      { x: 560, y: 640, w: 42, h: 42, type: "statue" },
       // Niche sud centrale
       { x: 620, y: 784, w: 46, h: 46, type: "crate" },
-      { x: 900, y: 784, w: 42, h: 42, type: "statue" },
       // Aile nord-est
       { x: 1120, y: 26, w: 190, h: 32, type: "shelf" },
       { x: 1280, y: 120, w: 140, h: 52, type: "table" },
-      { x: 1100, y: 240, w: 48, h: 48, type: "crate" },
-      { x: 1380, y: 250, w: 42, h: 42, type: "pillar" },
       // Aile est centrale
       { x: 1090, y: 420, w: 140, h: 48, type: "sofa" },
-      { x: 1320, y: 450, w: 120, h: 50, type: "table" },
       { x: 1260, y: 540, w: 40, h: 40, type: "pillar" },
-      { x: 1140, y: 550, w: 44, h: 44, type: "crate" },
       // Aile sud-est
       { x: 1240, y: 806, w: 150, h: 50, type: "fireplace" },
-      { x: 1080, y: 690, w: 130, h: 50, type: "table" },
-      { x: 1390, y: 700, w: 46, h: 46, type: "crate" },
       { x: 1180, y: 780, w: 40, h: 40, type: "pillar" },
     ],
     spawns: {
@@ -549,13 +473,12 @@ const MAP_DEFS = {
       rugs: [
         { x: 80, y: 100, w: 300, h: 180, fill: "rgba(130,90,40,0.22)", stroke: "rgba(220,170,100,0.22)" },
         { x: 560, y: 340, w: 300, h: 240, fill: "rgba(120,90,50,0.20)", stroke: "rgba(215,175,110,0.20)" },
-        { x: 1090, y: 100, w: 280, h: 190, fill: "rgba(100,85,45,0.20)", stroke: "rgba(205,180,120,0.20)" },
         { x: 1100, y: 400, w: 290, h: 180, fill: "rgba(100,85,45,0.20)", stroke: "rgba(205,180,120,0.20)" },
       ],
       torches: [
-        { x: 380, y: 13 }, { x: 1120, y: 13 }, { x: 380, y: 887 }, { x: 1120, y: 887 },
-        { x: 13, y: 250 }, { x: 13, y: 760 }, { x: 1487, y: 250 }, { x: 1487, y: 760 },
-        { x: 700, y: 332 }, { x: 1180, y: 332 }, { x: 900, y: 632 },
+        { x: 380, y: 13 }, { x: 1120, y: 13 },
+        { x: 13, y: 760 }, { x: 1487, y: 250 },
+        { x: 700, y: 332 }, { x: 900, y: 632 },
       ],
       beams: [
         { x1: 520, x2: 680, x3: 860, x4: 590 },
@@ -596,47 +519,29 @@ const MAP_DEFS = {
       // Salle nord-ouest
       { x: 50, y: 26, w: 180, h: 32, type: "shelf" },
       { x: 90, y: 180, w: 130, h: 52, type: "table" },
-      { x: 360, y: 110, w: 42, h: 42, type: "pillar" },
-      { x: 420, y: 250, w: 46, h: 46, type: "crate" },
-      { x: 300, y: 290, w: 40, h: 40, type: "statue" },
       // Salle ouest centrale
       { x: 100, y: 450, w: 140, h: 48, type: "sofa" },
-      { x: 320, y: 470, w: 120, h: 48, type: "table" },
-      { x: 440, y: 580, w: 46, h: 46, type: "crate" },
       { x: 80, y: 570, w: 40, h: 40, type: "pillar" },
       // Salle sud-ouest
       { x: 100, y: 860, w: 160, h: 50, type: "fireplace" },
       { x: 300, y: 720, w: 130, h: 48, type: "table" },
-      { x: 420, y: 840, w: 46, h: 46, type: "crate" },
-      { x: 80, y: 760, w: 40, h: 40, type: "pillar" },
       // Nef centrale
       { x: 850, y: 40, w: 42, h: 42, type: "statue" },
       { x: 660, y: 120, w: 42, h: 42, type: "pillar" },
-      { x: 1080, y: 120, w: 42, h: 42, type: "pillar" },
       { x: 760, y: 260, w: 150, h: 44, type: "table" },
       { x: 1100, y: 300, w: 32, h: 120, type: "shelf" },
-      { x: 600, y: 480, w: 48, h: 48, type: "crate" },
-      { x: 850, y: 520, w: 160, h: 60, type: "table" },
-      { x: 700, y: 650, w: 42, h: 42, type: "statue" },
       // Salle sud centrale
       { x: 620, y: 840, w: 46, h: 46, type: "crate" },
-      { x: 1050, y: 820, w: 42, h: 42, type: "pillar" },
       { x: 880, y: 850, w: 120, h: 46, type: "table" },
       // Salle nord-est
       { x: 1280, y: 26, w: 180, h: 32, type: "shelf" },
-      { x: 1320, y: 110, w: 140, h: 50, type: "table" },
-      { x: 1580, y: 120, w: 42, h: 42, type: "pillar" },
       { x: 1260, y: 180, w: 44, h: 44, type: "crate" },
       // Salle est centrale
       { x: 1260, y: 340, w: 140, h: 48, type: "sofa" },
       { x: 1480, y: 360, w: 120, h: 48, type: "table" },
-      { x: 1560, y: 520, w: 46, h: 46, type: "crate" },
-      { x: 1300, y: 560, w: 42, h: 42, type: "pillar" },
       // Salle sud-est
       { x: 1400, y: 860, w: 160, h: 50, type: "fireplace" },
-      { x: 1280, y: 720, w: 130, h: 48, type: "table" },
       { x: 1600, y: 720, w: 46, h: 46, type: "crate" },
-      { x: 1580, y: 820, w: 42, h: 42, type: "pillar" },
     ],
     spawns: {
       ghost: { x: 880, y: 480 },
@@ -649,14 +554,11 @@ const MAP_DEFS = {
       rugs: [
         { x: 80, y: 100, w: 320, h: 200, fill: "rgba(40,110,80,0.24)", stroke: "rgba(110,210,160,0.24)" },
         { x: 620, y: 200, w: 480, h: 360, fill: "rgba(35,100,90,0.20)", stroke: "rgba(100,200,190,0.20)" },
-        { x: 1260, y: 80, w: 320, h: 140, fill: "rgba(40,110,80,0.20)", stroke: "rgba(110,210,160,0.20)" },
         { x: 1260, y: 400, w: 340, h: 200, fill: "rgba(35,100,90,0.20)", stroke: "rgba(100,200,190,0.20)" },
-        { x: 1260, y: 700, w: 340, h: 180, fill: "rgba(40,110,80,0.20)", stroke: "rgba(110,210,160,0.20)" },
       ],
       torches: [
-        { x: 460, y: 13 }, { x: 1280, y: 13 }, { x: 460, y: 947 }, { x: 1280, y: 947 },
-        { x: 13, y: 340 }, { x: 13, y: 800 }, { x: 1687, y: 340 }, { x: 1687, y: 800 },
-        { x: 940, y: 392 }, { x: 1400, y: 272 }, { x: 1400, y: 662 },
+        { x: 460, y: 13 }, { x: 1280, y: 13 }, { x: 460, y: 947 },
+        { x: 1687, y: 340 }, { x: 940, y: 392 }, { x: 1400, y: 662 },
       ],
       beams: [
         { x1: 560, x2: 740, x3: 980, x4: 680 },
@@ -700,51 +602,34 @@ const MAP_DEFS = {
       // Pièce nord-ouest
       { x: 55, y: 28, w: 170, h: 32, type: "shelf" },
       { x: 90, y: 150, w: 130, h: 52, type: "table" },
-      { x: 390, y: 80, w: 46, h: 46, type: "crate" },
-      { x: 400, y: 220, w: 42, h: 42, type: "pillar" },
       // Pièce ouest 2
       { x: 100, y: 390, w: 140, h: 48, type: "sofa" },
-      { x: 380, y: 430, w: 46, h: 46, type: "crate" },
-      { x: 120, y: 500, w: 40, h: 40, type: "pillar" },
       { x: 260, y: 500, w: 120, h: 44, type: "table" },
       // Pièce ouest 3
       { x: 90, y: 700, w: 150, h: 48, type: "fireplace" },
-      { x: 280, y: 630, w: 120, h: 48, type: "table" },
       { x: 390, y: 700, w: 44, h: 44, type: "crate" },
-      { x: 80, y: 620, w: 38, h: 38, type: "pillar" },
       // Pièce sud-ouest
-      { x: 110, y: 920, w: 150, h: 48, type: "fireplace" },
       { x: 300, y: 820, w: 140, h: 48, type: "sofa" },
       { x: 90, y: 840, w: 120, h: 46, type: "table" },
-      { x: 380, y: 900, w: 44, h: 44, type: "crate" },
       // Nef centrale
       { x: 680, y: 40, w: 42, h: 42, type: "statue" },
       { x: 570, y: 140, w: 40, h: 40, type: "pillar" },
-      { x: 820, y: 140, w: 40, h: 40, type: "pillar" },
       { x: 620, y: 300, w: 130, h: 46, type: "table" },
       { x: 550, y: 450, w: 46, h: 46, type: "crate" },
       { x: 800, y: 380, w: 32, h: 110, type: "shelf" },
-      { x: 600, y: 600, w: 40, h: 40, type: "statue" },
       // Chœur sud
       { x: 600, y: 800, w: 46, h: 46, type: "crate" },
-      { x: 800, y: 800, w: 40, h: 40, type: "pillar" },
       { x: 560, y: 900, w: 120, h: 46, type: "table" },
       // Pièce nord-est
       { x: 1080, y: 28, w: 180, h: 32, type: "shelf" },
       { x: 1120, y: 130, w: 140, h: 50, type: "table" },
-      { x: 960, y: 80, w: 46, h: 46, type: "crate" },
-      { x: 1300, y: 170, w: 40, h: 40, type: "pillar" },
       // Pièce est centrale
       { x: 960, y: 330, w: 140, h: 48, type: "sofa" },
-      { x: 1200, y: 360, w: 120, h: 48, type: "table" },
-      { x: 960, y: 560, w: 40, h: 40, type: "pillar" },
-      { x: 1280, y: 540, w: 44, h: 44, type: "crate" },
+      { x: 1280, y: 540, w: 44, h: 44, type: "pillar" },
       // Pièce sud-est
       { x: 1180, y: 920, w: 150, h: 48, type: "fireplace" },
       { x: 1000, y: 720, w: 130, h: 48, type: "table" },
-      { x: 1290, y: 720, w: 44, h: 44, type: "crate" },
       { x: 1080, y: 840, w: 40, h: 40, type: "pillar" },
-      { x: 1160, y: 820, w: 140, h: 46, type: "sofa" },
     ],
     spawns: {
       ghost: { x: 700, y: 500 },
@@ -756,16 +641,13 @@ const MAP_DEFS = {
     decor: {
       rugs: [
         { x: 70, y: 100, w: 340, h: 180, fill: "rgba(50,70,140,0.24)", stroke: "rgba(130,160,235,0.24)" },
-        { x: 60, y: 600, w: 350, h: 140, fill: "rgba(45,65,125,0.22)", stroke: "rgba(120,150,225,0.22)" },
         { x: 560, y: 80, w: 280, h: 540, fill: "rgba(55,70,140,0.20)", stroke: "rgba(140,160,240,0.22)" },
-        { x: 960, y: 80, w: 340, h: 150, fill: "rgba(50,70,140,0.22)", stroke: "rgba(130,160,235,0.22)" },
         { x: 960, y: 300, w: 360, h: 310, fill: "rgba(45,65,125,0.20)", stroke: "rgba(120,150,225,0.20)" },
-        { x: 560, y: 760, w: 300, h: 180, fill: "rgba(55,70,140,0.20)", stroke: "rgba(140,160,240,0.20)" },
       ],
       torches: [
-        { x: 360, y: 14 }, { x: 1040, y: 14 }, { x: 360, y: 986 }, { x: 1040, y: 986 },
-        { x: 14, y: 300 }, { x: 14, y: 700 }, { x: 1386, y: 300 }, { x: 1386, y: 800 },
-        { x: 660, y: 412 }, { x: 1120, y: 412 }, { x: 640, y: 652 }, { x: 1120, y: 652 },
+        { x: 360, y: 14 }, { x: 1040, y: 14 },
+        { x: 14, y: 700 }, { x: 1386, y: 300 },
+        { x: 660, y: 412 }, { x: 1120, y: 652 },
       ],
       beams: [
         { x1: 300, x2: 520, x3: 760, x4: 420 },
@@ -812,59 +694,34 @@ const MAP_DEFS = {
       { x: 55, y: 26, w: 180, h: 32, type: "shelf" },
       { x: 90, y: 130, w: 140, h: 52, type: "table" },
       { x: 340, y: 130, w: 42, h: 42, type: "pillar" },
-      { x: 90, y: 320, w: 48, h: 48, type: "crate" },
-      { x: 250, y: 300, w: 120, h: 46, type: "table" },
-      { x: 320, y: 390, w: 42, h: 42, type: "statue" },
       // Aile sud-ouest
       { x: 90, y: 810, w: 150, h: 48, type: "fireplace" },
       { x: 240, y: 560, w: 140, h: 48, type: "sofa" },
-      { x: 90, y: 620, w: 120, h: 46, type: "table" },
-      { x: 330, y: 720, w: 46, h: 46, type: "crate" },
-      { x: 100, y: 740, w: 40, h: 40, type: "pillar" },
       // Salle centrale nord
       { x: 650, y: 40, w: 42, h: 42, type: "statue" },
       { x: 520, y: 120, w: 40, h: 40, type: "pillar" },
-      { x: 760, y: 120, w: 40, h: 40, type: "pillar" },
       { x: 560, y: 210, w: 130, h: 44, type: "table" },
-      { x: 470, y: 50, w: 32, h: 90, type: "shelf" },
       // Salle centrale milieu
       { x: 620, y: 380, w: 130, h: 46, type: "table" },
       { x: 470, y: 360, w: 44, h: 44, type: "crate" },
-      { x: 760, y: 500, w: 40, h: 40, type: "pillar" },
-      { x: 740, y: 560, w: 32, h: 70, type: "shelf" },
-      { x: 560, y: 540, w: 40, h: 40, type: "statue" },
       // Salle centrale sud
       { x: 520, y: 760, w: 46, h: 46, type: "crate" },
       { x: 620, y: 730, w: 120, h: 46, type: "table" },
       { x: 760, y: 800, w: 40, h: 40, type: "pillar" },
-      { x: 480, y: 680, w: 38, h: 38, type: "statue" },
       // Aile milieu-haut
       { x: 880, y: 40, w: 160, h: 32, type: "shelf" },
       { x: 1000, y: 120, w: 140, h: 50, type: "table" },
-      { x: 900, y: 220, w: 42, h: 42, type: "pillar" },
-      { x: 1120, y: 260, w: 46, h: 46, type: "crate" },
-      { x: 980, y: 330, w: 40, h: 40, type: "statue" },
       // Aile milieu-bas
       { x: 1020, y: 810, w: 150, h: 48, type: "fireplace" },
       { x: 880, y: 520, w: 140, h: 48, type: "sofa" },
-      { x: 1040, y: 560, w: 120, h: 48, type: "table" },
-      { x: 860, y: 700, w: 44, h: 44, type: "crate" },
-      { x: 1140, y: 700, w: 40, h: 40, type: "pillar" },
       // Salle nord-est
       { x: 1300, y: 26, w: 170, h: 32, type: "shelf" },
       { x: 1320, y: 110, w: 140, h: 50, type: "table" },
-      { x: 1480, y: 220, w: 44, h: 44, type: "crate" },
-      { x: 1280, y: 280, w: 40, h: 40, type: "pillar" },
       // Salle est centrale
       { x: 1290, y: 420, w: 140, h: 48, type: "sofa" },
-      { x: 1460, y: 480, w: 100, h: 44, type: "table" },
-      { x: 1280, y: 540, w: 44, h: 44, type: "crate" },
       { x: 1470, y: 400, w: 38, h: 38, type: "pillar" },
       // Salle sud-est
       { x: 1300, y: 810, w: 150, h: 48, type: "fireplace" },
-      { x: 1340, y: 700, w: 120, h: 46, type: "table" },
-      { x: 1500, y: 730, w: 44, h: 44, type: "crate" },
-      { x: 1270, y: 720, w: 40, h: 40, type: "pillar" },
     ],
     spawns: {
       ghost: { x: 650, y: 500 },
@@ -876,15 +733,13 @@ const MAP_DEFS = {
     decor: {
       rugs: [
         { x: 70, y: 100, w: 310, h: 300, fill: "rgba(50,110,70,0.22)", stroke: "rgba(120,220,150,0.22)" },
-        { x: 480, y: 80, w: 300, h: 180, fill: "rgba(45,100,75,0.20)", stroke: "rgba(110,205,150,0.20)" },
         { x: 480, y: 360, w: 300, h: 250, fill: "rgba(45,100,75,0.20)", stroke: "rgba(110,205,150,0.20)" },
         { x: 870, y: 470, w: 300, h: 280, fill: "rgba(50,110,70,0.20)", stroke: "rgba(120,220,150,0.20)" },
-        { x: 1270, y: 380, w: 260, h: 200, fill: "rgba(45,100,75,0.20)", stroke: "rgba(110,205,150,0.20)" },
       ],
       torches: [
-        { x: 400, y: 13 }, { x: 1200, y: 13 }, { x: 400, y: 887 }, { x: 1200, y: 887 },
-        { x: 13, y: 300 }, { x: 13, y: 760 }, { x: 1587, y: 300 }, { x: 1587, y: 780 },
-        { x: 600, y: 312 }, { x: 1060, y: 442 }, { x: 950, y: 652 },
+        { x: 400, y: 13 }, { x: 1200, y: 13 },
+        { x: 13, y: 760 }, { x: 1587, y: 300 },
+        { x: 600, y: 312 }, { x: 1060, y: 442 },
       ],
       beams: [
         { x1: 500, x2: 680, x3: 900, x4: 600 },
@@ -926,44 +781,28 @@ const MAP_DEFS = {
       // Pièce nord-ouest
       { x: 55, y: 28, w: 170, h: 32, type: "shelf" },
       { x: 90, y: 160, w: 130, h: 52, type: "table" },
-      { x: 360, y: 90, w: 46, h: 46, type: "crate" },
-      { x: 390, y: 250, w: 42, h: 42, type: "pillar" },
       // Pièce ouest centrale
       { x: 100, y: 430, w: 140, h: 48, type: "sofa" },
-      { x: 300, y: 460, w: 120, h: 48, type: "table" },
-      { x: 120, y: 550, w: 46, h: 46, type: "crate" },
       { x: 400, y: 540, w: 40, h: 40, type: "pillar" },
       // Pièce sud-ouest
       { x: 100, y: 850, w: 150, h: 50, type: "fireplace" },
       { x: 300, y: 690, w: 130, h: 48, type: "table" },
-      { x: 420, y: 820, w: 46, h: 46, type: "crate" },
-      { x: 90, y: 710, w: 40, h: 40, type: "pillar" },
       // Grand hall glacé
       { x: 800, y: 40, w: 42, h: 42, type: "statue" },
       { x: 600, y: 110, w: 40, h: 40, type: "pillar" },
-      { x: 1000, y: 110, w: 40, h: 40, type: "pillar" },
       { x: 740, y: 260, w: 150, h: 46, type: "table" },
-      { x: 560, y: 480, w: 48, h: 48, type: "crate" },
       { x: 1040, y: 300, w: 32, h: 110, type: "shelf" },
-      { x: 900, y: 620, w: 42, h: 42, type: "statue" },
       // Pièce sud centrale
       { x: 580, y: 830, w: 46, h: 46, type: "crate" },
-      { x: 1020, y: 830, w: 40, h: 40, type: "pillar" },
       { x: 840, y: 860, w: 130, h: 46, type: "table" },
       // Pièce nord-est
       { x: 1240, y: 28, w: 180, h: 32, type: "shelf" },
-      { x: 1320, y: 130, w: 140, h: 50, type: "table" },
       { x: 1520, y: 230, w: 44, h: 44, type: "crate" },
-      { x: 1200, y: 200, w: 40, h: 40, type: "pillar" },
       // Pièce est centrale
       { x: 1180, y: 380, w: 140, h: 48, type: "sofa" },
       { x: 1420, y: 400, w: 120, h: 48, type: "table" },
-      { x: 1440, y: 540, w: 46, h: 46, type: "crate" },
-      { x: 1220, y: 520, w: 40, h: 40, type: "pillar" },
       // Pièce sud-est
       { x: 1320, y: 850, w: 150, h: 48, type: "fireplace" },
-      { x: 1200, y: 690, w: 130, h: 48, type: "table" },
-      { x: 1500, y: 700, w: 44, h: 44, type: "crate" },
       { x: 1480, y: 820, w: 40, h: 40, type: "pillar" },
     ],
     spawns: {
@@ -977,14 +816,12 @@ const MAP_DEFS = {
       rugs: [
         { x: 70, y: 100, w: 330, h: 200, fill: "rgba(120,180,225,0.20)", stroke: "rgba(190,230,255,0.22)" },
         { x: 540, y: 340, w: 520, h: 320, fill: "rgba(130,195,240,0.18)", stroke: "rgba(200,235,255,0.20)" },
-        { x: 1190, y: 80, w: 300, h: 170, fill: "rgba(120,180,225,0.18)", stroke: "rgba(190,230,255,0.20)" },
         { x: 1190, y: 400, w: 320, h: 160, fill: "rgba(120,180,225,0.18)", stroke: "rgba(190,230,255,0.20)" },
-        { x: 1190, y: 680, w: 320, h: 190, fill: "rgba(120,180,225,0.18)", stroke: "rgba(190,230,255,0.20)" },
       ],
       torches: [
-        { x: 440, y: 14 }, { x: 1180, y: 14 }, { x: 440, y: 936 }, { x: 1180, y: 936 },
-        { x: 14, y: 300 }, { x: 14, y: 780 }, { x: 1586, y: 300 }, { x: 1586, y: 780 },
-        { x: 900, y: 372 }, { x: 1360, y: 612 }, { x: 900, y: 772 },
+        { x: 440, y: 14 }, { x: 1180, y: 14 },
+        { x: 14, y: 780 }, { x: 1586, y: 300 },
+        { x: 900, y: 372 }, { x: 1360, y: 612 },
       ],
       beams: [
         { x1: 560, x2: 740, x3: 960, x4: 660 },
@@ -996,6 +833,8 @@ const MAP_DEFS = {
 const DEFAULT_MAP_ID = "manoir";
 let selectedMapId = DEFAULT_MAP_ID;   // carte choisie par l'hôte (synchronisée aux invités)
 let ACTIVE_MAP = MAP_DEFS[DEFAULT_MAP_ID];
+let activePortals = (ACTIVE_MAP.portals || []).map((p) => ({ x: p.x, y: p.y }));
+let portalRelocateCd = 0;
 function getMapDef(id) {
   return (typeof id === "string" && Object.prototype.hasOwnProperty.call(MAP_DEFS, id)) ? MAP_DEFS[id] : null;
 }
@@ -1006,6 +845,8 @@ function setActiveMap(id) {
   selectedMapId = id;
   WORLD_W = m.w; WORLD_H = m.h; WALL = m.wall;
   OBSTACLES = m.obstacles || [];
+  activePortals = (m.portals || []).map((p) => ({ x: p.x, y: p.y }));
+  portalRelocateCd = 0;
   return true;
 }
 function getSelectedMapId() {

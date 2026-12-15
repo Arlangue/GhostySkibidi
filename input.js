@@ -181,7 +181,9 @@ function movePlayer(p, dx, dy, speed, dt) {
 function checkLocalPortal(p, dt) {
   if (!p) return;
   p.portalCd = Math.max(0, (p.portalCd || 0) - dt);
-  const portals = (typeof ACTIVE_MAP !== "undefined" && ACTIVE_MAP && Array.isArray(ACTIVE_MAP.portals)) ? ACTIVE_MAP.portals : [];
+  const portals = (typeof activePortals !== "undefined" && Array.isArray(activePortals) && activePortals.length)
+    ? activePortals
+    : ((typeof ACTIVE_MAP !== "undefined" && ACTIVE_MAP && Array.isArray(ACTIVE_MAP.portals)) ? ACTIVE_MAP.portals : []);
   if (portals.length < 2 || p.portalCd > 0) return;
   for (let i = 0; i < portals.length; i++) {
     const a = portals[i];

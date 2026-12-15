@@ -201,6 +201,9 @@ function handleHostData(d) {
     applyWorld(d);
   } else if (d.type === "roles") {
     applyRoles(d);
+  } else if (d.type === "portals") {
+    if (Array.isArray(d.portals)) activePortals = d.portals.map((p) => ({ x: p.x, y: p.y }));
+    onPortalsRelocatedEvent(activePortals, true);
   } else if (d.type === "vortex") {
     onVortexEvent(d);
   } else if (d.type === "faint") {
