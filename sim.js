@@ -677,7 +677,7 @@ function startMatch() {
   if (ghostPick) { ghostId = ghostPick.id; ghostName = ghostPick.name; }
   else { ghostId = null; ghostName = ""; }
 
-  // La vie max du Fantôme dépend du nombre de Traqueurs (1→81, 2→131, 3→181, 4→231).
+  // La vie max du Fantôme dépend du nombre de Traqueurs (1→85, 2→138, 3→191, 4→244).
   ghostMaxHealth = computeGhostMaxHealth(trackers.length);
   ghostHealth = ghostMaxHealth;
   timeLeft = MATCH_TIME; revealedT = 0;

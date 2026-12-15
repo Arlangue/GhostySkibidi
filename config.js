@@ -7,8 +7,9 @@
 let WORLD_W = 1600, WORLD_H = 1000, WALL = 26;     // grands manoirs (défini par la carte active, cf. MAP_DEFS)
 const MOVE_SPEED = 200;
 const MATCH_TIME = 300;          // 5 minutes
-const GHOST_HP = 81;
-const GHOST_HP_PER_TRACKER = 50; // vie supplémentaire par Traqueur au-delà du premier (1→81, 2→131, 3→181, 4→231)
+const GHOST_HP = 85;             // vie de base du Fantôme (81×1,05 = 85,05 → 85, soit +4,94 %)
+const GHOST_HP_PER_TRACKER = 53; // vie supplémentaire par Traqueur au-delà du premier : 50×1,05 = 52,5 → 53
+                                 // (1→85, 2→138, 3→191, 4→244, soit +4,94 % à +5,63 % vs 81/131/181/231)
 const TRACKER_DPS = 14;          // dégâts/seconde quand la lumière touche
 const FLASH_RANGE = 250, CONE_HALF = 0.5;
 const FLASH_RANGE_MIN_MULT = 0.4; // portée restante à batterie vide (40 % de la portée max)
