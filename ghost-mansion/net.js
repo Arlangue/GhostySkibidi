@@ -128,6 +128,7 @@ function handleGuestData(c, d) {
       p.charging = !!d.charging;
       p.charge = clamp(Number(d.charge) || 0, 0, 1);
       p.megaT = Math.max(0, Number(d.megaT) || 0);
+      p.slowT = Math.max(0, Number(d.slowT) || 0);
     }
   } else if (d.type === "vortexFire") {
     if (p && p.role === "ghost" && phase === "playing") fireVortex(p);
@@ -237,7 +238,7 @@ function makeTracker(id, name, character, x, y) {
     battery: BATTERY_MAX, fainted: false, reviveProgress: 0,
     sidestepT: 0, sidestepCd: 0, sidestepDir: 0,
     ghostDist: 9999, isSelf: false,
-    hp: TRACKER_MAX_HP, goldT: 0, megaT: 0,
+    hp: TRACKER_MAX_HP, goldT: 0, megaT: 0, slowT: 0,
   };
 }
 
@@ -251,7 +252,7 @@ function addSelfPlayer(role, character) {
     battery: BATTERY_MAX, fainted: false, reviveProgress: 0,
     sidestepT: 0, sidestepCd: 0, sidestepDir: 0, ghostDist: 9999,
     dashT: 0, dashCd: 0, dashDir: 0, charging: false, charge: 0, vortexCd: 0,
-    hp: TRACKER_MAX_HP, goldT: 0, megaT: 0,
+    hp: TRACKER_MAX_HP, goldT: 0, megaT: 0, slowT: 0,
     isSelf: true,
   };
 }

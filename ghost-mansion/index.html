@@ -43,7 +43,7 @@
         </label>
 
         <div class="actions">
-          <button id="createBtn" class="btn btn-primary">Créer une partie <small>(je serai le Fantôme)</small></button>
+          <button id="createBtn" class="btn btn-primary">Créer une partie <small>(rôle attribué au hasard)</small></button>
           <div class="join-row">
             <input id="codeInput" type="text" maxlength="16" placeholder="CODE" autocomplete="off" />
             <button id="joinBtn" class="btn btn-secondary">Rejoindre</button>
@@ -55,13 +55,15 @@
         <div class="help">
           <h2>Règles du jeu</h2>
           <ul>
-            <li><b>Le Fantôme Or</b> (le créateur) est invisible sur l'écran des Traqueurs. Il se déplace, <b>dash</b> (brièvement visible) et charge une <b>vortex</b> pour assommer les Traqueurs — il faut désormais <b>3 coups de vortex</b> pour en venir à bout.</li>
-            <li><b>Les Traqueurs</b> balayent la pièce avec leur lampe : la lumière <b>révèle et blesse</b> le fantôme. La batterie de la lampe se vide en continu.</li>
+            <li><b>Rôles aléatoires :</b> à chaque lancement de partie (et à chaque revanche), le <b>Fantôme Or</b> est tiré au sort parmi tous les joueurs ; les autres deviennent Traqueurs.</li>
+            <li><b>Le Fantôme Or</b> est invisible sur l'écran des Traqueurs. Il se déplace, <b>dash</b> (brièvement visible) et charge une <b>vortex</b> pour assommer les Traqueurs — il faut désormais <b>3 coups de vortex</b> pour en venir à bout. Sa vie augmente avec le nombre de Traqueurs.</li>
+            <li><b>Les Traqueurs</b> balayent la pièce avec leur lampe : la lumière <b>révèle et blesse</b> le fantôme, mais elle est <b>bloquée par les murs, meubles et colonnes</b>. La batterie de la lampe se vide en continu.</li>
             <li>Un Traqueur assommé peut être <b>réveillé</b> par la lumière d'un coéquipier.</li>
             <li><b>Contrôles identiques pour les deux rôles :</b> <b>ZQSD/WASD</b> ou flèches pour se déplacer, souris (ou doigt) pour viser. <b>Espace / clic gauche</b> (ou appui tactile) = action principale : <b>dash</b> pour le Fantôme, <b>lampe</b> maintenue pour les Traqueurs. <b>Maj / E / clic droit</b> (ou appui long / 2e doigt) = action secondaire : <b>vortex</b> maintenue pour le Fantôme, <b>esquive</b> pour les Traqueurs.</li>
             <li><b>Éclairs de lumière :</b> de brefs éclairs révèlent temporairement la position du fantôme aux Traqueurs, <b>sans lui faire de dégâts</b>.</li>
-            <li><b>Batteries dorées ✨ :</b> rechargent la lampe à 100 % et la surchargent 8 s sans consommation. <b>Mega Cooking 🍗 :</b> un festin caché qui booste la vitesse (+30 %) et les talents du joueur qui le trouve pendant 12 s.</li>
-            <li><b>Manoir plus grand, meublé et obstrué :</b> bibliothèques, tables, colonnes, canapés, cheminées et caisses bloquent les déplacements.</li>
+            <li><b>Batteries dorées ✨ :</b> rechargent la lampe à 100 % et la surchargent 8 s sans consommation. <b>Orbes de soin 💚 :</b> réservées au Fantôme, elles rendent 16 PV. <b>Mega Cooking 🍗 :</b> un festin caché qui booste la vitesse (+35 %), accélère les capacités et surcharge le vortex pendant 15 s.</li>
+            <li><b>Objets piégés 😵 :</b> 5 % de chance qu'un objet au sol soit un faux : celui qui le ramasse est ralenti de 15 % pendant 4 s.</li>
+            <li><b>4 manoirs à explorer :</b> Manoir Hanté, Cave Voûtée, Crypte Maudite et Catacombes, avec de vraies pièces, couloirs et portes à parcourir.</li>
             <li><b>Échange de rôle :</b> chacun peut proposer d'échanger Fantôme ↔ Traqueur avec le bouton « 🔄 Changer de rôle » ; l'autre joueur doit accepter.</li>
             <li><b>Victoire des Traqueurs :</b> vider la vie du fantôme avant la fin des <b>5 minutes</b>. <b>Victoire du Fantôme :</b> assommer tous les Traqueurs (ou tenir 5 min).</li>
             <li>Partage le <b>code</b> pour jouer à plusieurs en ligne (1 Fantôme + jusqu'à 4 Traqueurs).</li>
@@ -213,7 +215,7 @@
       <div id="toast" class="toast hidden"></div>
     </section>
 
-    <div id="versionTag" class="version-tag" aria-label="Version du jeu">v1.1.0</div>
+    <div id="versionTag" class="version-tag" aria-label="Version du jeu">v1.2.0</div>
 
     <script src="audio.js?v=20261215-2"></script>
     <script src="config.js?v=20261215-2"></script>

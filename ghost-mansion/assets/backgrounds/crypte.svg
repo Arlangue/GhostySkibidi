@@ -1,0 +1,146 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1400 900" width="1400" height="900" preserveAspectRatio="none" role="img" aria-label="Crypte maudite">
+  <defs>
+    <linearGradient id="cr-bg" x1="0" y1="0" x2="0" y2="1">
+      <stop offset="0" stop-color="#0d1a44"/>
+      <stop offset="0.5" stop-color="#18306c"/>
+      <stop offset="1" stop-color="#22468a"/>
+    </linearGradient>
+    <linearGradient id="cr-arch" x1="0" y1="0" x2="0" y2="1">
+      <stop offset="0" stop-color="#3a5fb0"/>
+      <stop offset="1" stop-color="#162a60"/>
+    </linearGradient>
+    <linearGradient id="cr-stone" x1="0" y1="0" x2="0" y2="1">
+      <stop offset="0" stop-color="#6a8ed6"/>
+      <stop offset="1" stop-color="#2c4a8e"/>
+    </linearGradient>
+    <radialGradient id="cr-rune" cx="0.5" cy="0.5" r="0.5">
+      <stop offset="0" stop-color="#c8fff2"/>
+      <stop offset="0.4" stop-color="#52f0c8"/>
+      <stop offset="0.75" stop-color="#1f9e98" stop-opacity="0.5"/>
+      <stop offset="1" stop-color="#1f9e98" stop-opacity="0"/>
+    </radialGradient>
+    <radialGradient id="cr-candle" cx="0.5" cy="0.55" r="0.5">
+      <stop offset="0" stop-color="#ffe9a0"/>
+      <stop offset="0.35" stop-color="#ffb64a" stop-opacity="0.7"/>
+      <stop offset="1" stop-color="#ff8a2a" stop-opacity="0"/>
+    </radialGradient>
+    <radialGradient id="cr-vig" cx="0.5" cy="0.48" r="0.72">
+      <stop offset="0" stop-color="#01040f" stop-opacity="0"/>
+      <stop offset="0.62" stop-color="#01040f" stop-opacity="0.12"/>
+      <stop offset="1" stop-color="#01040f" stop-opacity="0.75"/>
+    </radialGradient>
+  </defs>
+
+  <!-- fond bleu nuit -->
+  <rect width="1400" height="900" fill="url(#cr-bg)"/>
+
+  <!-- appareil de pierres en fond -->
+  <g stroke="#2a4a92" stroke-width="3" opacity="0.4" fill="none">
+    <path d="M0 120 H1400 M0 240 H1400 M0 360 H1400 M0 480 H1400 M0 600 H1400 M0 720 H1400"/>
+    <path d="M120 0 V120 M360 0 V120 M600 0 V120 M840 0 V120 M1080 0 V120 M1320 0 V120"/>
+    <path d="M60 120 V240 M300 120 V240 M540 120 V240 M780 120 V240 M1020 120 V240 M1260 120 V240"/>
+    <path d="M180 240 V360 M420 240 V360 M660 240 V360 M900 240 V360 M1140 240 V360"/>
+    <path d="M90 360 V480 M330 360 V480 M570 360 V480 M810 360 V480 M1050 360 V480 M1290 360 V480"/>
+    <path d="M200 480 V600 M440 480 V600 M680 480 V600 M920 480 V600 M1160 480 V600"/>
+    <path d="M110 600 V720 M350 600 V720 M590 600 V720 M830 600 V720 M1070 600 V720 M1310 600 V720"/>
+  </g>
+
+  <!-- grandes arches gothiques -->
+  <g>
+    <path d="M70 820 V 360 Q70 150 260 100 Q450 150 450 360 V820 H360 V 380 Q360 220 260 180 Q160 220 160 380 V820 Z" fill="url(#cr-arch)" stroke="#7fa6f0" stroke-width="6"/>
+    <path d="M510 820 V 340 Q510 110 700 60 Q890 110 890 340 V820 H800 V 360 Q800 180 700 140 Q600 180 600 360 V820 Z" fill="url(#cr-arch)" stroke="#7fa6f0" stroke-width="6"/>
+    <path d="M950 820 V 360 Q950 150 1140 100 Q1330 150 1330 360 V820 H1240 V 380 Q1240 220 1140 180 Q1040 220 1040 380 V820 Z" fill="url(#cr-arch)" stroke="#7fa6f0" stroke-width="6"/>
+  </g>
+
+  <!-- piliers -->
+  <g fill="#27488e" stroke="#6f96e0" stroke-width="4">
+    <rect x="20" y="300" width="46" height="560"/>
+    <rect x="464" y="280" width="40" height="580"/>
+    <rect x="896" y="280" width="40" height="580"/>
+    <rect x="1336" y="300" width="46" height="560"/>
+  </g>
+  <g fill="#8fb4f5" opacity="0.35">
+    <rect x="28" y="310" width="8" height="530"/>
+    <rect x="472" y="290" width="7" height="550"/>
+    <rect x="904" y="290" width="7" height="550"/>
+    <rect x="1344" y="310" width="8" height="530"/>
+  </g>
+
+  <!-- tombeaux / pierres tombales -->
+  <g>
+    <!-- tombe gauche -->
+    <path d="M210 760 V 600 Q210 540 282 520 Q354 540 354 600 V760 Z" fill="url(#cr-stone)" stroke="#a9c4ff" stroke-width="6"/>
+    <path d="M282 560 V660 M246 600 H318" stroke="#213f7c" stroke-width="8" stroke-linecap="round"/>
+    <rect x="188" y="760" width="188" height="26" rx="6" fill="#3d63ac" stroke="#a9c4ff" stroke-width="4"/>
+    <!-- tombe centre (cercueil) -->
+    <path d="M640 790 L600 700 L640 610 H760 L800 700 L760 790 Z" fill="url(#cr-stone)" stroke="#a9c4ff" stroke-width="6"/>
+    <path d="M700 640 V760 M672 690 H728" stroke="#213f7c" stroke-width="8" stroke-linecap="round"/>
+    <!-- tombe droite -->
+    <path d="M1050 760 V 590 H1150 V760 Z" fill="url(#cr-stone)" stroke="#a9c4ff" stroke-width="6"/>
+    <path d="M1100 600 V 650 M1076 630 H1124" stroke="#213f7c" stroke-width="8" stroke-linecap="round"/>
+    <rect x="1024" y="760" width="152" height="26" rx="6" fill="#3d63ac" stroke="#a9c4ff" stroke-width="4"/>
+  </g>
+
+  <!-- cercueils suspendus / niches -->
+  <g fill="#1d3a76" stroke="#6f96e0" stroke-width="4">
+    <path d="M520 320 L505 260 L540 215 H600 L635 260 L620 320 Z"/>
+    <path d="M780 320 L765 260 L800 215 H860 L895 260 L880 320 Z"/>
+  </g>
+
+  <!-- glyphes runiques luisants -->
+  <g>
+    <circle cx="282" cy="430" r="110" fill="url(#cr-rune)"/>
+    <g stroke="#a8fff0" stroke-width="6" fill="none" stroke-linecap="round" opacity="0.95">
+      <path d="M282 396 V464 M260 416 L282 396 L304 416 M260 444 L282 464 L304 444"/>
+    </g>
+    <circle cx="282" cy="430" r="58" fill="none" stroke="#7ff4e2" stroke-width="4" opacity="0.7"/>
+    <circle cx="282" cy="430" r="72" fill="none" stroke="#7ff4e2" stroke-width="2" opacity="0.45" stroke-dasharray="10 12"/>
+  </g>
+  <g>
+    <circle cx="1100" cy="430" r="110" fill="url(#cr-rune)"/>
+    <g stroke="#a8fff0" stroke-width="6" fill="none" stroke-linecap="round" opacity="0.95">
+      <path d="M1100 392 V468 M1076 410 L1100 392 L1124 410 M1076 450 L1100 468 L1124 450 M1080 430 H1120"/>
+    </g>
+    <circle cx="1100" cy="430" r="58" fill="none" stroke="#7ff4e2" stroke-width="4" opacity="0.7"/>
+    <circle cx="1100" cy="430" r="72" fill="none" stroke="#7ff4e2" stroke-width="2" opacity="0.45" stroke-dasharray="10 12"/>
+  </g>
+  <g>
+    <circle cx="700" cy="400" r="120" fill="url(#cr-rune)" opacity="0.8"/>
+    <g stroke="#a8fff0" stroke-width="6" fill="none" stroke-linecap="round" opacity="0.9">
+      <path d="M700 366 L660 446 H740 Z M700 366 V446"/>
+    </g>
+    <circle cx="700" cy="400" r="62" fill="none" stroke="#7ff4e2" stroke-width="3.5" opacity="0.6"/>
+  </g>
+
+  <!-- bougies et lueurs -->
+  <g>
+    <circle cx="130" cy="770" r="70" fill="url(#cr-candle)"/>
+    <rect x="123" y="790" width="14" height="44" fill="#e8dcc0"/>
+    <path d="M130 762 q10 14 0 28 q-10 -14 0 -28 Z" fill="#ffe08a"/>
+  </g>
+  <g>
+    <circle cx="470" cy="750" r="64" fill="url(#cr-candle)"/>
+    <rect x="463" y="770" width="14" height="40" fill="#e8dcc0"/>
+    <path d="M470 742 q10 14 0 28 q-10 -14 0 -28 Z" fill="#ffe08a"/>
+  </g>
+  <g>
+    <circle cx="930" cy="750" r="64" fill="url(#cr-candle)"/>
+    <rect x="923" y="770" width="14" height="40" fill="#e8dcc0"/>
+    <path d="M930 742 q10 14 0 28 q-10 -14 0 -28 Z" fill="#ffe08a"/>
+  </g>
+  <g>
+    <circle cx="1270" cy="770" r="70" fill="url(#cr-candle)"/>
+    <rect x="1263" y="790" width="14" height="44" fill="#e8dcc0"/>
+    <path d="M1270 762 q10 14 0 28 q-10 -14 0 -28 Z" fill="#ffe08a"/>
+  </g>
+
+  <!-- brume basse -->
+  <g fill="#7fb6ff" opacity="0.16">
+    <ellipse cx="350" cy="840" rx="480" ry="56"/>
+    <ellipse cx="1050" cy="850" rx="500" ry="60"/>
+    <ellipse cx="700" cy="880" rx="640" ry="50"/>
+  </g>
+
+  <!-- vignette -->
+  <rect width="1400" height="900" fill="url(#cr-vig)"/>
+</svg>

@@ -76,6 +76,7 @@ function getMapTheme() {
     fog: (Array.isArray(th.fog) && th.fog.length >= 2 && th.fog[0] && th.fog[1])
       ? [th.fog[0], th.fog[1]] : ["#6a4bd8", "#2f8f9e"],
     vignette: th.vignette || "rgba(0,0,0,0.55)",
+    bgImage: th.bgImage || "",
   };
 }
 
@@ -95,7 +96,23 @@ function themeColorAlpha(color, mul) {
   return s;
 }
 
-/* Fond de carte : dégradé vertical + halos doux propres au thème (identité visuelle par carte). */
+/* Chargeur d'illustrations de fond de carte (SVG dans assets/backgrounds/, chargé à la demande). */
+const mapBackgroundImages = {};
+function loadMapBackgroundImage(src) {
+  if (!src) return null;
+  let entry = mapBackgroundImages[src];
+  if (!entry) {
+    entry = { img: new Image(), ready: false, failed: false };
+    entry.img.onload = () => { entry.ready = true; };
+    entry.img.onerror = () => { entry.failed = true; };
+    entry.img.src = src;
+    mapBackgroundImages[src] = entry;
+  }
+  return entry;
+}
+
+/* Fond de carte : dégradé vertical + illustration SVG du thème (si chargée) + halos doux.
+   Repli sur le seul dégradé + halos si l'illustration n'est pas encore prête ou a échoué. */
 function drawMapBackground(theme) {
   ctx.save();
   const g = ctx.createLinearGradient(0, 0, 0, WORLD_H);
@@ -103,19 +120,31 @@ function drawMapBackground(theme) {
   g.addColorStop(1, theme.bgBottom);
   ctx.fillStyle = g;
   ctx.fillRect(0, 0, WORLD_W, WORLD_H);
+  // illustration vectorielle propre à la carte (sous le damier translucide)
+  const mapDef = getActiveMapDef();
+  const bgSrc = theme.bgImage || (mapDef && mapDef.theme && mapDef.theme.bgImage) || "";
+  const bgEntry = bgSrc ? loadMapBackgroundImage(bgSrc) : null;
+  const hasArt = !!(bgEntry && bgEntry.ready && !bgEntry.failed);
+  if (hasArt) {
+    try {
+      ctx.drawImage(bgEntry.img, 0, 0, WORLD_W, WORLD_H);
+    } catch (e) { /* repli sur le dégradé */ }
+  }
   // deux grands halos elliptiques (~30% et ~70%) pour donner du relief au fond
+  // (alpha réduit par-dessus l'illustration pour ne pas l'écraser)
   const glows = [
     { fx: 0.3, fy: 0.32, rx: Math.max(120, WORLD_W * 0.42), ry: Math.max(100, WORLD_H * 0.52) },
     { fx: 0.72, fy: 0.7, rx: Math.max(110, WORLD_W * 0.38), ry: Math.max(90, WORLD_H * 0.46) },
   ];
+  const glowA = hasArt ? 0.5 : 1;
   for (let i = 0; i < glows.length; i++) {
     const gl = glows[i];
     ctx.save();
     ctx.translate(WORLD_W * gl.fx, WORLD_H * gl.fy);
     ctx.scale(1, gl.ry / gl.rx);
     const rg = ctx.createRadialGradient(0, 0, 0, 0, 0, gl.rx);
-    rg.addColorStop(0, theme.bgGlow);
-    rg.addColorStop(0.55, themeColorAlpha(theme.bgGlow, 0.5));
+    rg.addColorStop(0, glowA < 1 ? themeColorAlpha(theme.bgGlow, glowA) : theme.bgGlow);
+    rg.addColorStop(0.55, themeColorAlpha(theme.bgGlow, 0.5 * glowA));
     rg.addColorStop(1, themeColorAlpha(theme.bgGlow, 0));
     ctx.fillStyle = rg;
     ctx.beginPath(); ctx.arc(0, 0, gl.rx, 0, Math.PI * 2); ctx.fill();
@@ -421,11 +450,121 @@ function drawGenericObstacleArt(x, y, w, h) {
   }
 }
 
+/* Mur intérieur en pierre épaisse (type "wall") : volume, arête éclairée, base sombre et appareil de blocs.
+   Utilise la palette du thème actif (wall, wallEdge, wallTrim, wallInner, wallOutline). */
+function drawWallSegmentArt(x, y, w, h) {
+  const theme = getMapTheme();
+  const horiz = w >= h;
+  const L = horiz ? w : h;           // longueur du segment
+  const T = horiz ? h : w;           // épaisseur
+  const r = Math.min(3, T * 0.28);
+  ctx.save();
+  // base : couleur de mur du thème
+  rrectPath(x, y, w, h, r);
+  ctx.fillStyle = theme.wall;
+  ctx.fill();
+  // volume : lumière en haut / à gauche, base assombrie (wallInner)
+  const grad = horiz
+    ? ctx.createLinearGradient(0, y, 0, y + h)
+    : ctx.createLinearGradient(x, 0, x + w, 0);
+  grad.addColorStop(0, theme.wallTrim);
+  grad.addColorStop(0.3, themeColorAlpha(theme.wallTrim, 0.35));
+  grad.addColorStop(0.52, themeColorAlpha(theme.wallTrim, 0));
+  grad.addColorStop(0.58, themeColorAlpha(theme.wallInner, 0.3));
+  grad.addColorStop(1, themeColorAlpha(theme.wallInner, 1));
+  ctx.fillStyle = grad;
+  ctx.fill();
+  // appareil de blocs (mortier + joints décalés d'une rangée à l'autre)
+  ctx.save();
+  rrectPath(x, y, w, h, r);
+  ctx.clip();
+  const rows = T >= 32 ? 3 : (T >= 15 ? 2 : 1);
+  const rowT = T / rows;
+  const blockLen = 38;
+  const mortar = themeColorAlpha(theme.wallOutline, 0.55);
+  const jointGlint = themeColorAlpha(theme.wallTrim, 0.8);
+  for (let ri = 0; ri < rows; ri++) {
+    const t0 = ri * rowT;
+    if (ri > 0) {
+      // joint horizontal (ou vertical pour un mur vertical)
+      ctx.lineWidth = 1;
+      ctx.strokeStyle = mortar;
+      ctx.beginPath();
+      if (horiz) { ctx.moveTo(x, y + t0 + 0.5); ctx.lineTo(x + w, y + t0 + 0.5); }
+      else { ctx.moveTo(x + t0 + 0.5, y); ctx.lineTo(x + t0 + 0.5, y + h); }
+      ctx.stroke();
+      ctx.strokeStyle = jointGlint;
+      ctx.beginPath();
+      if (horiz) { ctx.moveTo(x, y + t0 + 1.5); ctx.lineTo(x + w, y + t0 + 1.5); }
+      else { ctx.moveTo(x + t0 + 1.5, y); ctx.lineTo(x + t0 + 1.5, y + h); }
+      ctx.stroke();
+    }
+    const offset = (ri % 2) * blockLen * 0.5 + 7;
+    for (let l = offset; l < L - 2; l += blockLen) {
+      ctx.strokeStyle = mortar;
+      ctx.lineWidth = 1;
+      ctx.beginPath();
+      if (horiz) { ctx.moveTo(x + l + 0.5, y + t0); ctx.lineTo(x + l + 0.5, y + t0 + rowT); }
+      else { ctx.moveTo(x + t0, y + l + 0.5); ctx.lineTo(x + t0 + rowT, y + l + 0.5); }
+      ctx.stroke();
+    }
+  }
+  // quelques blocs légèrement plus clairs (pierre taillée), déterministes
+  const seed = Math.abs(Math.round(x * 0.37 + y * 0.53 + w * 0.11 + h * 0.19));
+  ctx.fillStyle = theme.wallTrim;
+  for (let ri = 0; ri < rows; ri++) {
+    const nb = Math.max(1, Math.floor(L / blockLen));
+    for (let bi = 0; bi < nb; bi++) {
+      if ((seed + ri * 5 + bi * 3) % 4 !== 0) continue;
+      const t0 = ri * rowT;
+      const l = ((bi + (ri % 2) * 0.5) * blockLen + 7) % Math.max(1, L - blockLen * 0.6);
+      if (horiz) ctx.fillRect(x + l + 2, y + t0 + 2, Math.max(0, blockLen - 4), Math.max(0, rowT - 4));
+      else ctx.fillRect(x + t0 + 2, y + l + 2, Math.max(0, rowT - 4), Math.max(0, blockLen - 4));
+    }
+  }
+  // liseré sombre à l'intérieur du bord (profondeur)
+  ctx.strokeStyle = theme.wallInner;
+  ctx.lineWidth = 2;
+  rrectPath(x + 1, y + 1, w - 2, h - 2, Math.max(0, r - 1));
+  ctx.stroke();
+  ctx.restore();
+  // arête éclairée (haut pour un mur horizontal, gauche pour un mur vertical)
+  ctx.strokeStyle = themeColorAlpha(theme.wallTrim, 1.6);
+  ctx.lineWidth = 1.5;
+  ctx.lineCap = "round";
+  ctx.beginPath();
+  if (horiz) { ctx.moveTo(x + r + 0.5, y + 1.5); ctx.lineTo(x + w - r - 0.5, y + 1.5); }
+  else { ctx.moveTo(x + 1.5, y + r + 0.5); ctx.lineTo(x + 1.5, y + h - r - 0.5); }
+  ctx.stroke();
+  // base sombre
+  ctx.strokeStyle = themeColorAlpha(theme.wallOutline, 0.85);
+  ctx.beginPath();
+  if (horiz) { ctx.moveTo(x + r + 0.5, y + h - 1.5); ctx.lineTo(x + w - r - 0.5, y + h - 1.5); }
+  else { ctx.moveTo(x + w - 1.5, y + r + 0.5); ctx.lineTo(x + w - 1.5, y + h - r - 0.5); }
+  ctx.stroke();
+  ctx.lineCap = "butt";
+  // contour : arête du thème + trait sombre extérieur
+  ctx.strokeStyle = theme.wallOutline;
+  ctx.lineWidth = 1;
+  rrectPath(x + 0.5, y + 0.5, w - 1, h - 1, r);
+  ctx.stroke();
+  ctx.strokeStyle = theme.wallEdge;
+  ctx.lineWidth = 1.5;
+  rrectPath(x + 1.25, y + 1.25, Math.max(0, w - 2.5), Math.max(0, h - 2.5), Math.max(0, r - 0.5));
+  ctx.stroke();
+  ctx.restore();
+}
+
 function drawObstacle(o, idx) {
   if (!o) return;
   const x = Number(o.x), y = Number(o.y), w = Number(o.w), h = Number(o.h);
   if (!Number.isFinite(x) || !Number.isFinite(y) || !Number.isFinite(w) || !Number.isFinite(h) || w <= 0 || h <= 0) return;
   const type = o.type != null ? String(o.type) : "";
+  // murs intérieurs : dessinés sans ombre portée décalée (ils font partie de l'architecture)
+  if (type === "wall") {
+    drawWallSegmentArt(x, y, w, h);
+    return;
+  }
   ctx.save();
   // ombre portée
   ctx.fillStyle = "rgba(0,0,0,0.28)";
@@ -1871,6 +2010,56 @@ function drawRevealHighlight(x, y) {
   ctx.restore();
 }
 
+/* Aura « Mega Cooking » : anneau doré pulsant sous les pieds + braises montantes.
+   En mode effets réduits : simple anneau pulsant, sans particules. */
+function drawMegaAura(x, y, pul) {
+  const reduced = !!fxReduced();
+  const p = (typeof pul === "number" && Number.isFinite(pul)) ? clamp(pul, 0, 1) : 0.5;
+  const t = fxState.t;
+  ctx.save();
+  ctx.translate(x, y);
+  // halo doré au sol
+  ctx.save();
+  ctx.globalCompositeOperation = "lighter";
+  const R = 36 + p * 7;
+  const g = ctx.createRadialGradient(0, 8, 2, 0, 8, R);
+  g.addColorStop(0, `rgba(255,196,70,${0.42 + 0.16 * p})`);
+  g.addColorStop(0.55, `rgba(255,120,30,${0.18 + 0.08 * p})`);
+  g.addColorStop(1, "rgba(255,90,20,0)");
+  ctx.fillStyle = g;
+  ctx.beginPath(); ctx.ellipse(0, 8, R, R * 0.62, 0, 0, Math.PI * 2); ctx.fill();
+  ctx.restore();
+  // anneau pulsant sous les pieds (toujours dessiné, y compris en mode réduit)
+  const rx = 22 + p * 4, ry = rx * 0.5;
+  ctx.lineWidth = reduced ? 2.5 : 3.2;
+  ctx.strokeStyle = `rgba(255,196,86,${0.72 + 0.22 * p})`;
+  ctx.beginPath(); ctx.ellipse(0, 9, rx, ry, 0, 0, Math.PI * 2); ctx.stroke();
+  ctx.lineWidth = 1.5;
+  ctx.strokeStyle = `rgba(255,246,210,${0.55 + 0.25 * p})`;
+  ctx.beginPath(); ctx.ellipse(0, 9, rx * 0.72, ry * 0.72, 0, 0, Math.PI * 2); ctx.stroke();
+  if (!reduced) {
+    // braises montantes (6 petites particules, peu coûteuses)
+    ctx.save();
+    ctx.globalCompositeOperation = "lighter";
+    for (let i = 0; i < 6; i++) {
+      const ph = (t * 1.15 + i * 0.618 + x * 0.011) % 1;
+      const ang = i * 2.399 + t * 0.7;
+      const rr = 15 + 7 * Math.sin(i * 1.7 + t * 1.3);
+      const ex = Math.cos(ang) * rr;
+      const ey = 8 - ph * 32 + Math.sin(i * 2.1) * 3;
+      const a = Math.sin(ph * Math.PI) * (0.78 - 0.3 * ph);
+      const sz = 2.2 + 1.6 * (1 - ph);
+      ctx.fillStyle = `rgba(255,${Math.round(150 + 90 * (1 - ph))},${Math.round(60 + 120 * (1 - ph))},${a})`;
+      ctx.beginPath(); ctx.arc(ex, ey, sz, 0, Math.PI * 2); ctx.fill();
+    }
+    ctx.restore();
+    // éclat doré orbitant
+    const sa = t * 2.4;
+    drawSparkle(Math.cos(sa) * 20, -2 + Math.sin(sa * 2) * 3, 2.6 + p * 1.2, "rgba(255,244,190,0.85)");
+  }
+  ctx.restore();
+}
+
 /* Position rendue du fantôme selon le point de vue (soi-même, ou position révélée) */
 function getGhostRenderPos() {
   const me = players[myId];
@@ -1958,6 +2147,24 @@ function render(dt) {
     if (gpSelf) { if (gpSelf.charging) drawChargeRing(gpSelf); drawGhostEntity(gpSelf.rx, gpSelf.ry); }
   } else if (ghostVisible && phase === "playing") {
     drawGhostEntity(ghostRX, ghostRY);
+  }
+  // Aura « Mega Cooking » : traqueurs sous Mega Cooking + fantôme (soi-même en vue fantôme, ou révélé)
+  const tAura = fxState.t;
+  let auraIdx = 0;
+  for (const id in players) {
+    const p = players[id];
+    if (!p || p.role !== "tracker" || !((p.megaT || 0) > 0)) continue;
+    const pul = 0.5 + 0.5 * Math.sin(tAura * 5 + (auraIdx++) * 1.3);
+    drawMegaAura(p.rx, p.ry, pul);
+  }
+  if (isGhostView) {
+    if (gpSelf && (gpSelf.megaT || 0) > 0) {
+      drawMegaAura(gpSelf.rx, gpSelf.ry, 0.5 + 0.5 * Math.sin(tAura * 5 + 0.7));
+    }
+  } else if (ghostDrawn && ghostPos) {
+    const gpOther = ghostId ? players[ghostId] : null;
+    const otherMega = ghostMega || !!(gpOther && (gpOther.megaT || 0) > 0);
+    if (otherMega) drawMegaAura(ghostPos.x, ghostPos.y, 0.5 + 0.5 * Math.sin(tAura * 5 + 0.7));
   }
   drawVortexRings(dt);
   fxDrawRings();

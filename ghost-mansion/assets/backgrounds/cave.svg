@@ -1,0 +1,134 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1800 920" width="1800" height="920" preserveAspectRatio="none" role="img" aria-label="Cave voûtée">
+  <defs>
+    <linearGradient id="cv-bg" x1="0" y1="0" x2="0" y2="1">
+      <stop offset="0" stop-color="#0f2a2e"/>
+      <stop offset="0.5" stop-color="#184a48"/>
+      <stop offset="1" stop-color="#236b60"/>
+    </linearGradient>
+    <linearGradient id="cv-rock" x1="0" y1="0" x2="0" y2="1">
+      <stop offset="0" stop-color="#2f6f68"/>
+      <stop offset="1" stop-color="#173b3c"/>
+    </linearGradient>
+    <linearGradient id="cv-rock2" x1="0" y1="0" x2="0" y2="1">
+      <stop offset="0" stop-color="#3d8a7c"/>
+      <stop offset="1" stop-color="#1d4a48"/>
+    </linearGradient>
+    <radialGradient id="cv-crystal" cx="0.4" cy="0.3" r="0.8">
+      <stop offset="0" stop-color="#eaffff"/>
+      <stop offset="0.4" stop-color="#6ef2ff"/>
+      <stop offset="1" stop-color="#1aa7c9"/>
+    </radialGradient>
+    <radialGradient id="cv-glow" cx="0.5" cy="0.5" r="0.5">
+      <stop offset="0" stop-color="#7df4ff" stop-opacity="0.55"/>
+      <stop offset="0.5" stop-color="#2fd0e0" stop-opacity="0.22"/>
+      <stop offset="1" stop-color="#2fd0e0" stop-opacity="0"/>
+    </radialGradient>
+    <linearGradient id="cv-water" x1="0" y1="0" x2="0" y2="1">
+      <stop offset="0" stop-color="#3fb7c4"/>
+      <stop offset="0.55" stop-color="#146b78"/>
+      <stop offset="1" stop-color="#0a3a44"/>
+    </linearGradient>
+    <radialGradient id="cv-vig" cx="0.5" cy="0.48" r="0.72">
+      <stop offset="0" stop-color="#02090b" stop-opacity="0"/>
+      <stop offset="0.62" stop-color="#02090b" stop-opacity="0.12"/>
+      <stop offset="1" stop-color="#02090b" stop-opacity="0.75"/>
+    </radialGradient>
+  </defs>
+
+  <!-- fond rocheux -->
+  <rect width="1800" height="920" fill="url(#cv-bg)"/>
+
+  <!-- strates rocheuses -->
+  <path d="M0 250 Q220 170 460 240 T920 230 T1380 250 T1800 210 V0 H0 Z" fill="#0c2226" opacity="0.75"/>
+  <path d="M0 330 Q260 250 520 320 T1040 300 T1520 330 T1800 300 V250 Q1400 190 920 230 T0 250 Z" fill="#1a4846" opacity="0.7"/>
+  <path d="M0 640 Q300 580 620 640 T1240 620 T1800 650 V920 H0 Z" fill="#123638" opacity="0.65"/>
+  <path d="M0 700 Q360 640 720 700 T1440 680 T1800 710 V920 H0 Z" fill="#1d5550" opacity="0.5"/>
+
+  <!-- voûte : stalactites suspendues -->
+  <g fill="url(#cv-rock)">
+    <path d="M0 0 H180 L150 150 L110 60 L80 190 L40 70 L0 130 Z"/>
+    <path d="M220 0 H430 L400 110 L360 40 L320 170 L280 55 L250 140 L220 40 Z"/>
+    <path d="M520 0 H690 L660 90 L620 30 L580 160 L545 50 L520 100 Z"/>
+    <path d="M860 0 H1010 L980 120 L940 45 L905 180 L870 60 Z"/>
+    <path d="M1120 0 H1320 L1285 100 L1250 35 L1210 165 L1170 60 L1140 125 Z"/>
+    <path d="M1440 0 H1620 L1590 135 L1550 50 L1510 170 L1475 65 Z"/>
+    <path d="M1660 0 H1800 V120 L1730 80 L1700 175 L1660 60 Z"/>
+  </g>
+  <g fill="#4a9c8e" opacity="0.5">
+    <path d="M360 40 L380 100 L345 85 Z"/>
+    <path d="M620 30 L642 88 L605 74 Z"/>
+    <path d="M940 45 L962 100 L925 88 Z"/>
+    <path d="M1250 35 L1272 92 L1238 80 Z"/>
+    <path d="M1550 50 L1572 108 L1538 96 Z"/>
+  </g>
+
+  <!-- stalagmites au sol -->
+  <g fill="url(#cv-rock2)">
+    <path d="M0 920 V 660 L55 760 L95 620 L150 800 L200 720 L240 920 Z"/>
+    <path d="M330 920 L380 760 L420 830 L470 700 L520 850 L570 780 L610 920 Z"/>
+    <path d="M760 920 L800 790 L850 850 L900 730 L955 860 L1000 800 L1040 920 Z"/>
+    <path d="M1190 920 L1235 780 L1285 850 L1335 700 L1390 840 L1445 760 L1490 920 Z"/>
+    <path d="M1600 920 L1640 750 L1690 820 L1735 690 L1800 800 V920 Z"/>
+  </g>
+  <g fill="#63c9b4" opacity="0.35">
+    <path d="M95 620 L110 720 L82 700 Z"/>
+    <path d="M470 700 L484 790 L458 774 Z"/>
+    <path d="M900 730 L914 815 L888 800 Z"/>
+    <path d="M1335 700 L1350 790 L1322 774 Z"/>
+    <path d="M1735 690 L1750 780 L1722 764 Z"/>
+  </g>
+
+  <!-- bassin d'eau et reflets -->
+  <ellipse cx="900" cy="820" rx="430" ry="95" fill="url(#cv-water)" opacity="0.85"/>
+  <ellipse cx="900" cy="800" rx="330" ry="58" fill="#6fdbe0" opacity="0.22"/>
+  <g stroke="#a8f4f8" stroke-width="4" fill="none" opacity="0.5" stroke-linecap="round">
+    <path d="M660 806 q60 -18 120 0"/>
+    <path d="M900 824 q80 -22 160 0"/>
+    <path d="M760 852 q70 -18 140 0"/>
+    <path d="M1020 794 q50 -14 100 0"/>
+  </g>
+  <!-- reflets de cristaux dans l'eau -->
+  <g fill="#7df4ff" opacity="0.35">
+    <ellipse cx="700" cy="815" rx="38" ry="10"/>
+    <ellipse cx="1130" cy="830" rx="44" ry="11"/>
+    <ellipse cx="900" cy="858" rx="52" ry="12"/>
+  </g>
+
+  <!-- amas de cristaux lumineux -->
+  <g>
+    <circle cx="250" cy="560" r="150" fill="url(#cv-glow)"/>
+    <path d="M230 640 L250 500 L272 640 Z" fill="url(#cv-crystal)"/>
+    <path d="M262 650 L292 540 L312 650 Z" fill="url(#cv-crystal)"/>
+    <path d="M196 646 L215 574 L244 646 Z" fill="url(#cv-crystal)"/>
+  </g>
+  <g>
+    <circle cx="1540" cy="520" r="165" fill="url(#cv-glow)"/>
+    <path d="M1500 610 L1530 450 L1566 610 Z" fill="url(#cv-crystal)"/>
+    <path d="M1560 618 L1596 496 L1626 618 Z" fill="url(#cv-crystal)"/>
+    <path d="M1458 618 L1484 528 L1514 618 Z" fill="url(#cv-crystal)"/>
+  </g>
+  <g>
+    <circle cx="720" cy="430" r="125" fill="url(#cv-glow)"/>
+    <path d="M690 500 L715 390 L744 500 Z" fill="url(#cv-crystal)"/>
+    <path d="M736 508 L762 420 L786 508 Z" fill="url(#cv-crystal)"/>
+  </g>
+  <g>
+    <circle cx="1150" cy="470" r="135" fill="url(#cv-glow)"/>
+    <path d="M1118 540 L1148 420 L1180 540 Z" fill="url(#cv-crystal)"/>
+    <path d="M1168 546 L1196 456 L1222 546 Z" fill="url(#cv-crystal)"/>
+  </g>
+  <g>
+    <circle cx="480" cy="770" r="110" fill="url(#cv-glow)"/>
+    <path d="M462 840 L486 750 L512 840 Z" fill="url(#cv-crystal)"/>
+    <path d="M505 846 L528 778 L548 846 Z" fill="url(#cv-crystal)"/>
+  </g>
+
+  <!-- gouttes / lucioles -->
+  <g fill="#c8fbff" opacity="0.6">
+    <circle cx="420" cy="360" r="4"/><circle cx="980" cy="380" r="3"/><circle cx="1290" cy="340" r="4"/>
+    <circle cx="160" cy="420" r="3"/><circle cx="1700" cy="380" r="3"/><circle cx="880" cy="560" r="3"/>
+  </g>
+
+  <!-- vignette -->
+  <rect width="1800" height="920" fill="url(#cv-vig)"/>
+</svg>

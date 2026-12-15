@@ -1,0 +1,147 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1900 1000" width="1900" height="1000" preserveAspectRatio="none" role="img" aria-label="Catacombes">
+  <defs>
+    <linearGradient id="ct-bg" x1="0" y1="0" x2="0" y2="1">
+      <stop offset="0" stop-color="#2c1a0e"/>
+      <stop offset="0.5" stop-color="#4e3018"/>
+      <stop offset="1" stop-color="#6e4a24"/>
+    </linearGradient>
+    <linearGradient id="ct-niche" x1="0" y1="0" x2="0" y2="1">
+      <stop offset="0" stop-color="#24140a"/>
+      <stop offset="1" stop-color="#3d2412"/>
+    </linearGradient>
+    <linearGradient id="ct-bone" x1="0" y1="0" x2="0" y2="1">
+      <stop offset="0" stop-color="#fff2d2"/>
+      <stop offset="1" stop-color="#d6b784"/>
+    </linearGradient>
+    <radialGradient id="ct-torch" cx="0.5" cy="0.5" r="0.5">
+      <stop offset="0" stop-color="#fff2b0" stop-opacity="0.95"/>
+      <stop offset="0.35" stop-color="#ffb347" stop-opacity="0.6"/>
+      <stop offset="0.7" stop-color="#ff7a1e" stop-opacity="0.22"/>
+      <stop offset="1" stop-color="#ff7a1e" stop-opacity="0"/>
+    </radialGradient>
+    <linearGradient id="ct-arch" x1="0" y1="0" x2="0" y2="1">
+      <stop offset="0" stop-color="#9a6a32"/>
+      <stop offset="1" stop-color="#4e2f16"/>
+    </linearGradient>
+    <radialGradient id="ct-vig" cx="0.5" cy="0.48" r="0.72">
+      <stop offset="0" stop-color="#0c0502" stop-opacity="0"/>
+      <stop offset="0.62" stop-color="#0c0502" stop-opacity="0.12"/>
+      <stop offset="1" stop-color="#0c0502" stop-opacity="0.76"/>
+    </radialGradient>
+  </defs>
+
+  <!-- fond brun / ocre -->
+  <rect width="1900" height="1000" fill="url(#ct-bg)"/>
+
+  <!-- maçonnerie de fond -->
+  <g stroke="#7d5528" stroke-width="3" opacity="0.4" fill="none">
+    <path d="M0 110 H1900 M0 220 H1900 M0 330 H1900 M0 440 H1900 M0 550 H1900 M0 660 H1900 M0 770 H1900 M0 880 H1900"/>
+    <path d="M140 0 V110 M420 0 V110 M700 0 V110 M980 0 V110 M1260 0 V110 M1540 0 V110 M1800 0 V110"/>
+    <path d="M80 110 V220 M360 110 V220 M640 110 V220 M920 110 V220 M1200 110 V220 M1480 110 V220 M1760 110 V220"/>
+    <path d="M200 220 V330 M480 220 V330 M760 220 V330 M1040 220 V330 M1320 220 V330 M1600 220 V330"/>
+    <path d="M120 330 V440 M400 330 V440 M680 330 V440 M960 330 V440 M1240 330 V440 M1520 330 V440 M1820 330 V440"/>
+    <path d="M60 440 V550 M340 440 V550 M620 440 V550 M900 440 V550 M1180 440 V550 M1460 440 V550 M1740 440 V550"/>
+    <path d="M220 550 V660 M500 550 V660 M780 550 V660 M1060 550 V660 M1340 550 V660 M1620 550 V660"/>
+    <path d="M100 660 V770 M380 660 V770 M660 660 V770 M940 660 V770 M1220 660 V770 M1500 660 V770 M1780 660 V770"/>
+  </g>
+
+  <!-- grandes arcades -->
+  <g>
+    <path d="M60 980 V 470 Q60 280 270 250 Q480 280 480 470 V980 H402 V 480 Q402 330 270 300 Q138 330 138 480 V980 Z" fill="url(#ct-arch)" stroke="#d9a45a" stroke-width="8"/>
+    <path d="M520 980 V 420 Q520 180 710 140 Q900 180 900 420 V980 H820 V 440 Q820 250 710 210 Q600 250 600 440 V980 Z" fill="url(#ct-arch)" stroke="#d9a45a" stroke-width="8"/>
+    <path d="M1000 980 V 420 Q1000 180 1190 140 Q1380 180 1380 420 V980 H1300 V 440 Q1300 250 1190 210 Q1080 250 1080 440 V980 Z" fill="url(#ct-arch)" stroke="#d9a45a" stroke-width="8"/>
+    <path d="M1420 980 V 470 Q1420 280 1630 250 Q1840 280 1840 470 V980 H1762 V 480 Q1762 330 1630 300 Q1498 330 1498 480 V980 Z" fill="url(#ct-arch)" stroke="#d9a45a" stroke-width="8"/>
+  </g>
+
+  <!-- niches à ossements : rangées de crânes et tibias -->
+  <g>
+    <!-- niche 1 -->
+    <rect x="150" y="500" width="240" height="210" rx="10" fill="url(#ct-niche)" stroke="#b8873e" stroke-width="6"/>
+    <g fill="url(#ct-bone)" stroke="#6a4a24" stroke-width="3">
+      <circle cx="205" cy="560" r="26"/><circle cx="285" cy="566" r="24"/><circle cx="355" cy="558" r="25"/>
+      <circle cx="180" cy="645" r="23"/><circle cx="260" cy="650" r="26"/><circle cx="345" cy="645" r="24"/>
+    </g>
+    <g fill="#2a160a">
+      <circle cx="197" cy="562" r="6"/><circle cx="214" cy="562" r="6"/><path d="M200 574 h12 l-3 8 h-6 Z"/>
+      <circle cx="277" cy="568" r="6"/><circle cx="294" cy="568" r="6"/><path d="M280 580 h12 l-3 8 h-6 Z"/>
+      <circle cx="347" cy="560" r="6"/><circle cx="364" cy="560" r="6"/><path d="M350 572 h12 l-3 8 h-6 Z"/>
+      <circle cx="172" cy="647" r="5.5"/><circle cx="188" cy="647" r="5.5"/><path d="M175 658 h11 l-3 8 h-5 Z"/>
+      <circle cx="252" cy="652" r="6"/><circle cx="269" cy="652" r="6"/><path d="M255 664 h12 l-3 8 h-6 Z"/>
+      <circle cx="337" cy="647" r="6"/><circle cx="354" cy="647" r="6"/><path d="M340 658 h12 l-3 8 h-6 Z"/>
+    </g>
+    <!-- os empilés -->
+    <g stroke="#f2dfb6" stroke-width="9" stroke-linecap="round" fill="none">
+      <path d="M162 535 H378 M162 700 H378"/>
+    </g>
+    <g fill="#e9d3a4">
+      <circle cx="165" cy="535" r="8"/><circle cx="376" cy="535" r="8"/><circle cx="165" cy="700" r="8"/><circle cx="376" cy="700" r="8"/>
+    </g>
+
+    <!-- niche 2 -->
+    <rect x="1510" y="500" width="240" height="210" rx="10" fill="url(#ct-niche)" stroke="#b8873e" stroke-width="6"/>
+    <g fill="url(#ct-bone)" stroke="#6a4a24" stroke-width="3">
+      <circle cx="1570" cy="560" r="26"/><circle cx="1650" cy="566" r="24"/><circle cx="1720" cy="558" r="25"/>
+      <circle cx="1600" cy="646" r="24"/><circle cx="1685" cy="650" r="26"/><circle cx="1745" cy="644" r="23"/>
+    </g>
+    <g fill="#2a160a">
+      <circle cx="1562" cy="562" r="6"/><circle cx="1579" cy="562" r="6"/><path d="M1565 574 h12 l-3 8 h-6 Z"/>
+      <circle cx="1642" cy="568" r="6"/><circle cx="1659" cy="568" r="6"/><path d="M1645 580 h12 l-3 8 h-6 Z"/>
+      <circle cx="1712" cy="560" r="6"/><circle cx="1729" cy="560" r="6"/><path d="M1715 572 h12 l-3 8 h-6 Z"/>
+      <circle cx="1592" cy="648" r="6"/><circle cx="1609" cy="648" r="6"/><path d="M1595 660 h12 l-3 8 h-6 Z"/>
+      <circle cx="1677" cy="652" r="6"/><circle cx="1694" cy="652" r="6"/><path d="M1680 664 h12 l-3 8 h-6 Z"/>
+      <circle cx="1737" cy="646" r="5.5"/><circle cx="1753" cy="646" r="5.5"/><path d="M1740 657 h11 l-3 8 h-5 Z"/>
+    </g>
+    <g stroke="#f2dfb6" stroke-width="9" stroke-linecap="round" fill="none">
+      <path d="M1522 535 H1738 M1522 700 H1738"/>
+    </g>
+    <g fill="#e9d3a4">
+      <circle cx="1525" cy="535" r="8"/><circle cx="1736" cy="535" r="8"/><circle cx="1525" cy="700" r="8"/><circle cx="1736" cy="700" r="8"/>
+    </g>
+  </g>
+
+  <!-- sol de dalles -->
+  <g fill="#3a2210" opacity="0.5">
+    <path d="M0 1000 V860 H1900 V1000 Z"/>
+  </g>
+  <g stroke="#a9793c" stroke-width="3" opacity="0.35">
+    <path d="M0 900 H1900 M0 950 H1900"/>
+    <path d="M260 860 V1000 M620 860 V1000 M980 860 V1000 M1340 860 V1000 M1700 860 V1000"/>
+  </g>
+
+  <!-- torches murales et halos chauds -->
+  <g>
+    <circle cx="330" cy="410" r="190" fill="url(#ct-torch)"/>
+    <rect x="320" y="410" width="20" height="70" rx="5" fill="#3a2210" stroke="#c9954a" stroke-width="4"/>
+    <path d="M330 360 q24 34 0 64 q-24 -30 0 -64 Z" fill="#ff9d2e"/>
+    <path d="M330 382 q12 20 0 40 q-12 -20 0 -40 Z" fill="#ffe9a0"/>
+  </g>
+  <g>
+    <circle cx="710" cy="330" r="180" fill="url(#ct-torch)"/>
+    <rect x="700" y="330" width="20" height="70" rx="5" fill="#3a2210" stroke="#c9954a" stroke-width="4"/>
+    <path d="M710 280 q24 34 0 64 q-24 -30 0 -64 Z" fill="#ff9d2e"/>
+    <path d="M710 302 q12 20 0 40 q-12 -20 0 -40 Z" fill="#ffe9a0"/>
+  </g>
+  <g>
+    <circle cx="1190" cy="330" r="180" fill="url(#ct-torch)"/>
+    <rect x="1180" y="330" width="20" height="70" rx="5" fill="#3a2210" stroke="#c9954a" stroke-width="4"/>
+    <path d="M1190 280 q24 34 0 64 q-24 -30 0 -64 Z" fill="#ff9d2e"/>
+    <path d="M1190 302 q12 20 0 40 q-12 -20 0 -40 Z" fill="#ffe9a0"/>
+  </g>
+  <g>
+    <circle cx="1630" cy="410" r="190" fill="url(#ct-torch)"/>
+    <rect x="1620" y="410" width="20" height="70" rx="5" fill="#3a2210" stroke="#c9954a" stroke-width="4"/>
+    <path d="M1630 360 q24 34 0 64 q-24 -30 0 -64 Z" fill="#ff9d2e"/>
+    <path d="M1630 382 q12 20 0 40 q-12 -20 0 -40 Z" fill="#ffe9a0"/>
+  </g>
+
+  <!-- crâne central décoratif au-dessus de l'arche -->
+  <g transform="translate(1190 190)">
+    <circle cx="0" cy="0" r="44" fill="url(#ct-bone)" stroke="#6a4a24" stroke-width="5"/>
+    <circle cx="-16" cy="-4" r="10" fill="#2a160a"/><circle cx="16" cy="-4" r="10" fill="#2a160a"/>
+    <path d="M0 12 l-7 14 h14 Z" fill="#2a160a"/>
+    <path d="M-18 28 h36 v10 h-36 Z" fill="#fff2d2" stroke="#6a4a24" stroke-width="3"/>
+  </g>
+
+  <!-- vignette -->
+  <rect width="1900" height="1000" fill="url(#ct-vig)"/>
+</svg>

@@ -30,15 +30,20 @@ const LIGHT_FLASH_MIN = 8, LIGHT_FLASH_MAX = 15, LIGHT_FLASH_REVEAL = 1.4, LIGHT
 const GOLDEN_BATTERY_MAX = 3, GOLDEN_BATTERY_SPAWN_MIN = 6, GOLDEN_BATTERY_SPAWN_MAX = 11;
 const GOLDEN_BATTERY_BUFF = 8, GOLDEN_PICKUP_RADIUS = 30;
 
-/* Easter egg « Mega Cooking » */
-const MEGA_COOKING_BUFF = 12, MEGA_SPEED_MULT = 1.3, MEGA_PICKUP_RADIUS = 34;
-const MEGA_RESPAWN_MIN = 28, MEGA_RESPAWN_MAX = 42;
+/* Easter egg « Mega Cooking » : festin puissant (vitesse, talents, recharge) */
+const MEGA_COOKING_BUFF = 15, MEGA_SPEED_MULT = 1.35, MEGA_PICKUP_RADIUS = 34;
+const MEGA_COOLDOWN_MULT = 1.6;       // recharge des capacités accélérée
+const MEGA_VORTEX_CHARGE_MULT = 2.2;  // vortex chargé plus vite
+const MEGA_RESPAWN_MIN = 22, MEGA_RESPAWN_MAX = 34;
 
 /* Petits soins du Fantôme (orbes d'énergie vitale) */
 const GHOST_HEAL_MAX = 3;
 const GHOST_HEAL_AMOUNT = 16;
 const GHOST_HEAL_SPAWN_MIN = 7, GHOST_HEAL_SPAWN_MAX = 12;
 const GHOST_HEAL_PICKUP_RADIUS = 28;
+
+/* Objets piégés (faux) : 5 % de chance, ralentissent la victime 4 s (-15 % vitesse) */
+const FAKE_PICKUP_CHANCE = 0.05, SLOW_DURATION = 4, SLOW_SPEED_MULT = 0.85;
 
 /* Vie du Fantôme selon le nombre de Traqueurs (au moins 1) */
 function computeGhostMaxHealth(trackerCount) {
@@ -102,24 +107,78 @@ const MAP_DEFS = {
       wall: "#2a1a4a", wallEdge: "rgba(120,90,200,0.40)", wallTrim: "rgba(170,140,240,0.16)",
       wallInner: "rgba(80,50,150,0.45)", wallOutline: "rgba(60,35,120,0.9)",
       fog: ["#6a4bd8", "#2f8f9e"], vignette: "rgba(0,0,0,0.55)",
+      bgImage: "assets/backgrounds/manoir.svg",
     },
-    obstacles: OBSTACLES,
+    obstacles: [
+      // Murs intérieurs : 6 pièces (3 en haut, 3 en bas) + couloir central horizontal
+      { x: 26, y: 430, w: 184, h: 24, type: "wall" },
+      { x: 300, y: 430, w: 440, h: 24, type: "wall" },
+      { x: 820, y: 430, w: 460, h: 24, type: "wall" },
+      { x: 1370, y: 430, w: 204, h: 24, type: "wall" },
+      { x: 26, y: 570, w: 184, h: 24, type: "wall" },
+      { x: 300, y: 570, w: 440, h: 24, type: "wall" },
+      { x: 820, y: 570, w: 460, h: 24, type: "wall" },
+      { x: 1370, y: 570, w: 204, h: 24, type: "wall" },
+      { x: 520, y: 26, w: 24, h: 404, type: "wall" },
+      { x: 1060, y: 26, w: 24, h: 404, type: "wall" },
+      { x: 520, y: 594, w: 24, h: 380, type: "wall" },
+      { x: 1060, y: 594, w: 24, h: 380, type: "wall" },
+      // Aile nord-ouest
+      { x: 60, y: 26, w: 190, h: 34, type: "shelf" },
+      { x: 26, y: 120, w: 30, h: 130, type: "shelf" },
+      { x: 120, y: 170, w: 140, h: 58, type: "table" },
+      { x: 420, y: 70, w: 52, h: 52, type: "crate" },
+      { x: 400, y: 300, w: 42, h: 42, type: "pillar" },
+      // Aile sud-ouest
+      { x: 140, y: 902, w: 170, h: 56, type: "fireplace" },
+      { x: 310, y: 640, w: 150, h: 54, type: "sofa" },
+      { x: 60, y: 710, w: 130, h: 56, type: "table" },
+      { x: 440, y: 740, w: 40, h: 40, type: "pillar" },
+      { x: 100, y: 840, w: 50, h: 50, type: "crate" },
+      // Salle centrale nord
+      { x: 778, y: 26, w: 44, h: 44, type: "statue" },
+      { x: 590, y: 130, w: 46, h: 46, type: "pillar" },
+      { x: 968, y: 130, w: 46, h: 46, type: "pillar" },
+      { x: 700, y: 290, w: 120, h: 42, type: "table" },
+      { x: 544, y: 70, w: 30, h: 110, type: "shelf" },
+      // Salle centrale sud
+      { x: 778, y: 904, w: 44, h: 44, type: "statue" },
+      { x: 590, y: 690, w: 46, h: 46, type: "pillar" },
+      { x: 968, y: 690, w: 46, h: 46, type: "pillar" },
+      { x: 700, y: 830, w: 120, h: 42, type: "table" },
+      { x: 1026, y: 680, w: 30, h: 110, type: "shelf" },
+      // Aile nord-est
+      { x: 1330, y: 26, w: 190, h: 34, type: "shelf" },
+      { x: 1300, y: 160, w: 150, h: 58, type: "table" },
+      { x: 1110, y: 80, w: 52, h: 52, type: "crate" },
+      { x: 1200, y: 260, w: 42, h: 42, type: "pillar" },
+      { x: 1544, y: 120, w: 30, h: 130, type: "shelf" },
+      // Aile sud-est
+      { x: 1290, y: 902, w: 170, h: 56, type: "fireplace" },
+      { x: 1140, y: 640, w: 150, h: 54, type: "sofa" },
+      { x: 1420, y: 710, w: 120, h: 56, type: "table" },
+      { x: 1120, y: 780, w: 40, h: 40, type: "pillar" },
+      { x: 1460, y: 840, w: 50, h: 50, type: "crate" },
+    ],
     spawns: {
-      ghost: { x: 800, y: 500 },
-      trackers: [{ x: 1130, y: 500 }, { x: 800, y: 740 }, { x: 470, y: 500 }, { x: 800, y: 260 }],
+      ghost: { x: 800, y: 512 },
+      trackers: [{ x: 800, y: 200 }, { x: 1330, y: 512 }, { x: 800, y: 800 }, { x: 250, y: 512 }],
       ring: { rx: 330, ry: 240 },
     },
     decor: {
       rugs: [
-        { x: 610, y: 360, w: 380, h: 280, fill: "rgba(120,40,60,0.30)", stroke: "rgba(210,130,150,0.30)" },
-        { x: 230, y: 150, w: 270, h: 210, fill: "rgba(50,80,140,0.20)", stroke: "rgba(120,160,230,0.22)" },
-        { x: 1100, y: 150, w: 270, h: 210, fill: "rgba(50,80,140,0.20)", stroke: "rgba(120,160,230,0.22)" },
-        { x: 150, y: 690, w: 330, h: 190, fill: "rgba(90,50,130,0.22)", stroke: "rgba(180,130,230,0.22)" },
-        { x: 1120, y: 690, w: 330, h: 190, fill: "rgba(90,50,130,0.22)", stroke: "rgba(180,130,230,0.22)" },
+        { x: 610, y: 90, w: 380, h: 270, fill: "rgba(120,40,60,0.30)", stroke: "rgba(210,130,150,0.30)" },
+        { x: 120, y: 120, w: 280, h: 220, fill: "rgba(50,80,140,0.20)", stroke: "rgba(120,160,230,0.22)" },
+        { x: 1200, y: 120, w: 280, h: 220, fill: "rgba(50,80,140,0.20)", stroke: "rgba(120,160,230,0.22)" },
+        { x: 110, y: 650, w: 300, h: 220, fill: "rgba(90,50,130,0.22)", stroke: "rgba(180,130,230,0.22)" },
+        { x: 620, y: 630, w: 360, h: 230, fill: "rgba(90,50,130,0.22)", stroke: "rgba(180,130,230,0.22)" },
+        { x: 1210, y: 650, w: 290, h: 220, fill: "rgba(90,50,130,0.22)", stroke: "rgba(180,130,230,0.22)" },
+        { x: 420, y: 468, w: 760, h: 84, fill: "rgba(140,60,80,0.22)", stroke: "rgba(220,150,160,0.24)" },
       ],
       torches: [
         { x: 430, y: 13 }, { x: 1170, y: 13 }, { x: 430, y: 987 }, { x: 1170, y: 987 },
         { x: 13, y: 360 }, { x: 13, y: 680 }, { x: 1587, y: 360 }, { x: 1587, y: 680 },
+        { x: 390, y: 442 }, { x: 1210, y: 442 }, { x: 390, y: 582 }, { x: 1210, y: 582 },
       ],
       beams: [
         { x1: 560, x2: 760, x3: 980, x4: 620 },
@@ -135,47 +194,71 @@ const MAP_DEFS = {
       wall: "#28323a", wallEdge: "rgba(110,200,185,0.38)", wallTrim: "rgba(170,235,220,0.14)",
       wallInner: "rgba(50,105,105,0.50)", wallOutline: "rgba(40,75,78,0.9)",
       fog: ["#2f9e8f", "#3a7a54"], vignette: "rgba(0,10,8,0.58)",
+      bgImage: "assets/backgrounds/cave.svg",
     },
     obstacles: [
-      // Paroi ouest
-      { x: 120, y: 30, w: 300, h: 48, type: "shelf" },
-      { x: 30, y: 170, w: 48, h: 180, type: "shelf" },
-      { x: 260, y: 200, w: 150, h: 70, type: "table" },
-      { x: 520, y: 120, w: 56, h: 56, type: "crate" },
-      { x: 160, y: 500, w: 170, h: 70, type: "table" },
-      { x: 110, y: 700, w: 54, h: 54, type: "pillar" },
-      { x: 280, y: 790, w: 200, h: 60, type: "fireplace" },
-      { x: 480, y: 640, w: 56, h: 56, type: "crate" },
-      // Paroi est
-      { x: 1380, y: 30, w: 300, h: 48, type: "shelf" },
-      { x: 1722, y: 170, w: 48, h: 180, type: "shelf" },
-      { x: 1390, y: 200, w: 150, h: 70, type: "table" },
-      { x: 1224, y: 120, w: 56, h: 56, type: "crate" },
-      { x: 1470, y: 500, w: 170, h: 70, type: "table" },
-      { x: 1636, y: 700, w: 54, h: 54, type: "pillar" },
-      { x: 1320, y: 790, w: 200, h: 60, type: "fireplace" },
-      { x: 1264, y: 640, w: 56, h: 56, type: "crate" },
-      // Voûte centrale : colonnes, statues et tables
-      { x: 620, y: 300, w: 52, h: 52, type: "pillar" },
-      { x: 1128, y: 300, w: 52, h: 52, type: "pillar" },
-      { x: 620, y: 568, w: 52, h: 52, type: "pillar" },
-      { x: 1128, y: 568, w: 52, h: 52, type: "pillar" },
-      { x: 878, y: 30, w: 44, h: 44, type: "statue" },
-      { x: 878, y: 846, w: 44, h: 44, type: "statue" },
-      { x: 740, y: 140, w: 120, h: 44, type: "table" },
-      { x: 740, y: 736, w: 120, h: 44, type: "table" },
+      // Murs de la grotte : 3 salles à gauche, 3 à droite, couloir central vertical
+      { x: 836, y: 30, w: 24, h: 110, type: "wall" },
+      { x: 836, y: 220, w: 24, h: 210, type: "wall" },
+      { x: 836, y: 510, w: 24, h: 190, type: "wall" },
+      { x: 836, y: 780, w: 24, h: 110, type: "wall" },
+      { x: 940, y: 30, w: 24, h: 110, type: "wall" },
+      { x: 940, y: 220, w: 24, h: 210, type: "wall" },
+      { x: 940, y: 510, w: 24, h: 190, type: "wall" },
+      { x: 940, y: 780, w: 24, h: 110, type: "wall" },
+      { x: 30, y: 300, w: 350, h: 24, type: "wall" },
+      { x: 460, y: 300, w: 376, h: 24, type: "wall" },
+      { x: 30, y: 596, w: 350, h: 24, type: "wall" },
+      { x: 460, y: 596, w: 376, h: 24, type: "wall" },
+      { x: 964, y: 300, w: 376, h: 24, type: "wall" },
+      { x: 1420, y: 300, w: 350, h: 24, type: "wall" },
+      { x: 964, y: 596, w: 376, h: 24, type: "wall" },
+      { x: 1420, y: 596, w: 350, h: 24, type: "wall" },
+      // Salle nord-ouest
+      { x: 60, y: 30, w: 240, h: 38, type: "shelf" },
+      { x: 280, y: 90, w: 46, h: 46, type: "pillar" },
+      { x: 600, y: 100, w: 52, h: 52, type: "crate" },
+      { x: 120, y: 200, w: 140, h: 58, type: "table" },
+      // Salle ouest centrale
+      { x: 140, y: 400, w: 150, h: 62, type: "table" },
+      { x: 620, y: 360, w: 52, h: 52, type: "crate" },
+      { x: 180, y: 500, w: 44, h: 44, type: "pillar" },
+      { x: 680, y: 500, w: 44, h: 44, type: "statue" },
+      // Salle sud-ouest
+      { x: 150, y: 834, w: 180, h: 56, type: "fireplace" },
+      { x: 560, y: 812, w: 160, h: 54, type: "sofa" },
+      { x: 120, y: 700, w: 130, h: 56, type: "table" },
+      { x: 650, y: 680, w: 52, h: 52, type: "crate" },
+      // Salle nord-est
+      { x: 1300, y: 30, w: 260, h: 38, type: "shelf" },
+      { x: 1200, y: 90, w: 46, h: 46, type: "pillar" },
+      { x: 1450, y: 190, w: 140, h: 58, type: "table" },
+      { x: 1660, y: 120, w: 52, h: 52, type: "crate" },
+      // Salle est centrale
+      { x: 1480, y: 400, w: 150, h: 62, type: "table" },
+      { x: 1120, y: 360, w: 52, h: 52, type: "crate" },
+      { x: 1600, y: 520, w: 44, h: 44, type: "pillar" },
+      { x: 1080, y: 500, w: 44, h: 44, type: "statue" },
+      // Salle sud-est
+      { x: 1440, y: 834, w: 180, h: 56, type: "fireplace" },
+      { x: 1100, y: 812, w: 160, h: 54, type: "sofa" },
+      { x: 1540, y: 700, w: 130, h: 56, type: "table" },
+      { x: 1080, y: 680, w: 52, h: 52, type: "crate" },
     ],
     spawns: {
       ghost: { x: 900, y: 460 },
-      trackers: [{ x: 1220, y: 460 }, { x: 900, y: 700 }, { x: 580, y: 460 }, { x: 900, y: 220 }],
+      trackers: [{ x: 900, y: 180 }, { x: 1300, y: 460 }, { x: 900, y: 760 }, { x: 500, y: 460 }],
       ring: { rx: 360, ry: 230 },
     },
     decor: {
       rugs: [
-        { x: 690, y: 320, w: 420, h: 280, fill: "rgba(30,90,110,0.28)", stroke: "rgba(90,190,210,0.28)" },
-        { x: 200, y: 290, w: 280, h: 220, fill: "rgba(60,110,80,0.22)", stroke: "rgba(130,210,150,0.24)" },
-        { x: 1320, y: 290, w: 280, h: 220, fill: "rgba(60,110,80,0.22)", stroke: "rgba(130,210,150,0.24)" },
-        { x: 660, y: 640, w: 480, h: 120, fill: "rgba(110,70,40,0.24)", stroke: "rgba(210,150,90,0.24)" },
+        { x: 140, y: 80, w: 280, h: 170, fill: "rgba(30,90,110,0.28)", stroke: "rgba(90,190,210,0.28)" },
+        { x: 110, y: 360, w: 300, h: 200, fill: "rgba(60,110,80,0.22)", stroke: "rgba(130,210,150,0.24)" },
+        { x: 100, y: 660, w: 340, h: 150, fill: "rgba(110,70,40,0.24)", stroke: "rgba(210,150,90,0.24)" },
+        { x: 1360, y: 80, w: 280, h: 170, fill: "rgba(30,90,110,0.28)", stroke: "rgba(90,190,210,0.28)" },
+        { x: 1370, y: 360, w: 280, h: 200, fill: "rgba(60,110,80,0.22)", stroke: "rgba(130,210,150,0.24)" },
+        { x: 1300, y: 660, w: 340, h: 150, fill: "rgba(110,70,40,0.24)", stroke: "rgba(210,150,90,0.24)" },
+        { x: 870, y: 260, w: 60, h: 330, fill: "rgba(70,130,150,0.22)", stroke: "rgba(140,220,230,0.24)" },
       ],
       torches: [
         { x: 520, y: 15 }, { x: 1280, y: 15 }, { x: 520, y: 905 }, { x: 1280, y: 905 },
@@ -185,6 +268,185 @@ const MAP_DEFS = {
         { x1: 560, x2: 760, x3: 1040, x4: 700 },
         { x1: 1080, x2: 1220, x3: 1360, x4: 1140 },
         { x1: 280, x2: 420, x3: 520, x4: 340 },
+      ],
+    },
+  },
+  crypte: {
+    id: "crypte", name: "Crypte Maudite", w: 1400, h: 900, wall: 28,
+    theme: {
+      bgTop: "#0a1220", bgBottom: "#1b2a3a", bgGlow: "rgba(80,170,220,0.18)",
+      floorA: "#121c28", floorB: "#182634",
+      wall: "#263244", wallEdge: "rgba(120,180,230,0.38)", wallTrim: "rgba(180,220,250,0.14)",
+      wallInner: "rgba(50,90,130,0.50)", wallOutline: "rgba(35,60,85,0.9)",
+      fog: ["#3f7fd0", "#4aa89a"], vignette: "rgba(0,4,12,0.60)",
+      bgImage: "assets/backgrounds/crypte.svg",
+    },
+    obstacles: [
+      // Murs : 4 salles aux coins + croix de couloirs au centre
+      { x: 28, y: 376, w: 252, h: 24, type: "wall" },
+      { x: 360, y: 376, w: 246, h: 24, type: "wall" },
+      { x: 794, y: 376, w: 246, h: 24, type: "wall" },
+      { x: 1120, y: 376, w: 252, h: 24, type: "wall" },
+      { x: 28, y: 500, w: 252, h: 24, type: "wall" },
+      { x: 360, y: 500, w: 246, h: 24, type: "wall" },
+      { x: 794, y: 500, w: 246, h: 24, type: "wall" },
+      { x: 1120, y: 500, w: 252, h: 24, type: "wall" },
+      { x: 606, y: 28, w: 24, h: 122, type: "wall" },
+      { x: 606, y: 230, w: 24, h: 146, type: "wall" },
+      { x: 606, y: 524, w: 24, h: 156, type: "wall" },
+      { x: 606, y: 760, w: 24, h: 112, type: "wall" },
+      { x: 770, y: 28, w: 24, h: 122, type: "wall" },
+      { x: 770, y: 230, w: 24, h: 146, type: "wall" },
+      { x: 770, y: 524, w: 24, h: 156, type: "wall" },
+      { x: 770, y: 760, w: 24, h: 112, type: "wall" },
+      // Coin nord-ouest
+      { x: 60, y: 28, w: 200, h: 34, type: "shelf" },
+      { x: 100, y: 150, w: 150, h: 56, type: "table" },
+      { x: 470, y: 80, w: 52, h: 52, type: "crate" },
+      { x: 440, y: 260, w: 44, h: 44, type: "pillar" },
+      // Coin nord-est
+      { x: 1100, y: 28, w: 200, h: 34, type: "shelf" },
+      { x: 1130, y: 150, w: 140, h: 56, type: "table" },
+      { x: 860, y: 80, w: 52, h: 52, type: "crate" },
+      { x: 850, y: 270, w: 44, h: 44, type: "statue" },
+      // Coin sud-ouest
+      { x: 120, y: 816, w: 170, h: 56, type: "fireplace" },
+      { x: 330, y: 580, w: 150, h: 54, type: "sofa" },
+      { x: 80, y: 660, w: 120, h: 54, type: "table" },
+      { x: 460, y: 740, w: 52, h: 52, type: "crate" },
+      // Coin sud-est
+      { x: 1120, y: 816, w: 170, h: 56, type: "fireplace" },
+      { x: 880, y: 580, w: 150, h: 54, type: "sofa" },
+      { x: 1140, y: 660, w: 120, h: 54, type: "table" },
+      { x: 920, y: 740, w: 52, h: 52, type: "crate" },
+    ],
+    spawns: {
+      ghost: { x: 700, y: 450 },
+      trackers: [{ x: 320, y: 185 }, { x: 700, y: 180 }, { x: 1080, y: 185 }, { x: 700, y: 700 }],
+      ring: { rx: 300, ry: 220 },
+    },
+    decor: {
+      rugs: [
+        { x: 80, y: 120, w: 300, h: 200, fill: "rgba(40,100,140,0.26)", stroke: "rgba(110,200,235,0.26)" },
+        { x: 1000, y: 120, w: 300, h: 200, fill: "rgba(40,100,140,0.26)", stroke: "rgba(110,200,235,0.26)" },
+        { x: 80, y: 620, w: 300, h: 200, fill: "rgba(50,90,110,0.24)", stroke: "rgba(120,190,210,0.24)" },
+        { x: 1000, y: 620, w: 300, h: 200, fill: "rgba(50,90,110,0.24)", stroke: "rgba(120,190,210,0.24)" },
+        { x: 200, y: 414, w: 1000, h: 72, fill: "rgba(70,110,150,0.20)", stroke: "rgba(140,200,240,0.22)" },
+      ],
+      torches: [
+        { x: 350, y: 14 }, { x: 1050, y: 14 }, { x: 350, y: 886 }, { x: 1050, y: 886 },
+        { x: 14, y: 250 }, { x: 14, y: 650 }, { x: 1386, y: 250 }, { x: 1386, y: 650 },
+        { x: 500, y: 388 }, { x: 900, y: 388 }, { x: 500, y: 512 }, { x: 900, y: 512 },
+      ],
+      beams: [
+        { x1: 320, x2: 560, x3: 760, x4: 420 },
+        { x1: 860, x2: 1020, x3: 1180, x4: 920 },
+      ],
+    },
+  },
+  catacombes: {
+    id: "catacombes", name: "Catacombes", w: 1900, h: 1000, wall: 26,
+    theme: {
+      bgTop: "#12100a", bgBottom: "#262014", bgGlow: "rgba(210,170,90,0.16)",
+      floorA: "#1f1a12", floorB: "#282118",
+      wall: "#332b20", wallEdge: "rgba(220,190,130,0.36)", wallTrim: "rgba(245,225,180,0.13)",
+      wallInner: "rgba(100,80,50,0.50)", wallOutline: "rgba(70,55,35,0.9)",
+      fog: ["#b08a4a", "#5a7a4a"], vignette: "rgba(8,6,2,0.60)",
+      bgImage: "assets/backgrounds/catacombes.svg",
+    },
+    obstacles: [
+      // Murs : 8 salles + croix de couloirs centrale
+      { x: 856, y: 26, w: 24, h: 124, type: "wall" },
+      { x: 856, y: 230, w: 24, h: 186, type: "wall" },
+      { x: 856, y: 584, w: 24, h: 156, type: "wall" },
+      { x: 856, y: 820, w: 24, h: 154, type: "wall" },
+      { x: 1020, y: 26, w: 24, h: 124, type: "wall" },
+      { x: 1020, y: 230, w: 24, h: 186, type: "wall" },
+      { x: 1020, y: 584, w: 24, h: 156, type: "wall" },
+      { x: 1020, y: 820, w: 24, h: 154, type: "wall" },
+      { x: 26, y: 416, w: 144, h: 24, type: "wall" },
+      { x: 250, y: 416, w: 350, h: 24, type: "wall" },
+      { x: 680, y: 416, w: 200, h: 24, type: "wall" },
+      { x: 1020, y: 416, w: 160, h: 24, type: "wall" },
+      { x: 1260, y: 416, w: 370, h: 24, type: "wall" },
+      { x: 1710, y: 416, w: 164, h: 24, type: "wall" },
+      { x: 26, y: 560, w: 144, h: 24, type: "wall" },
+      { x: 250, y: 560, w: 350, h: 24, type: "wall" },
+      { x: 680, y: 560, w: 200, h: 24, type: "wall" },
+      { x: 1020, y: 560, w: 160, h: 24, type: "wall" },
+      { x: 1260, y: 560, w: 370, h: 24, type: "wall" },
+      { x: 1710, y: 560, w: 164, h: 24, type: "wall" },
+      { x: 420, y: 26, w: 24, h: 124, type: "wall" },
+      { x: 420, y: 230, w: 24, h: 186, type: "wall" },
+      { x: 420, y: 584, w: 24, h: 156, type: "wall" },
+      { x: 420, y: 820, w: 24, h: 154, type: "wall" },
+      { x: 1456, y: 26, w: 24, h: 124, type: "wall" },
+      { x: 1456, y: 230, w: 24, h: 186, type: "wall" },
+      { x: 1456, y: 584, w: 24, h: 156, type: "wall" },
+      { x: 1456, y: 820, w: 24, h: 154, type: "wall" },
+      // Salle nord-ouest extérieure
+      { x: 60, y: 26, w: 160, h: 32, type: "shelf" },
+      { x: 100, y: 180, w: 130, h: 54, type: "table" },
+      { x: 300, y: 300, w: 48, h: 48, type: "crate" },
+      // Salle nord-ouest intérieure
+      { x: 620, y: 26, w: 42, h: 42, type: "statue" },
+      { x: 500, y: 120, w: 44, h: 44, type: "pillar" },
+      { x: 760, y: 120, w: 44, h: 44, type: "pillar" },
+      { x: 580, y: 300, w: 120, h: 44, type: "table" },
+      // Salle sud-ouest extérieure
+      { x: 110, y: 916, w: 150, h: 52, type: "fireplace" },
+      { x: 240, y: 640, w: 130, h: 50, type: "sofa" },
+      { x: 70, y: 760, w: 110, h: 52, type: "table" },
+      // Salle sud-ouest intérieure
+      { x: 640, y: 918, w: 42, h: 42, type: "statue" },
+      { x: 500, y: 660, w: 44, h: 44, type: "pillar" },
+      { x: 760, y: 660, w: 44, h: 44, type: "pillar" },
+      { x: 640, y: 760, w: 48, h: 48, type: "crate" },
+      // Salle nord-est intérieure
+      { x: 1280, y: 26, w: 160, h: 32, type: "shelf" },
+      { x: 1180, y: 26, w: 42, h: 42, type: "statue" },
+      { x: 1120, y: 120, w: 44, h: 44, type: "pillar" },
+      { x: 1240, y: 280, w: 120, h: 44, type: "table" },
+      // Salle nord-est extérieure
+      { x: 1640, y: 26, w: 190, h: 32, type: "shelf" },
+      { x: 1580, y: 160, w: 130, h: 54, type: "table" },
+      { x: 1680, y: 300, w: 48, h: 48, type: "crate" },
+      // Salle sud-est intérieure
+      { x: 1160, y: 916, w: 150, h: 52, type: "fireplace" },
+      { x: 1200, y: 640, w: 130, h: 50, type: "sofa" },
+      { x: 1060, y: 640, w: 110, h: 52, type: "table" },
+      { x: 1340, y: 820, w: 48, h: 48, type: "crate" },
+      // Salle sud-est extérieure
+      { x: 1620, y: 916, w: 150, h: 52, type: "fireplace" },
+      { x: 1520, y: 640, w: 130, h: 50, type: "sofa" },
+      { x: 1640, y: 760, w: 110, h: 52, type: "table" },
+      { x: 1540, y: 840, w: 48, h: 48, type: "crate" },
+    ],
+    spawns: {
+      ghost: { x: 950, y: 500 },
+      trackers: [{ x: 300, y: 180 }, { x: 950, y: 200 }, { x: 1760, y: 120 }, { x: 950, y: 780 }],
+      ring: { rx: 380, ry: 240 },
+    },
+    decor: {
+      rugs: [
+        { x: 70, y: 110, w: 280, h: 220, fill: "rgba(120,90,40,0.24)", stroke: "rgba(220,180,100,0.24)" },
+        { x: 500, y: 90, w: 290, h: 250, fill: "rgba(90,100,50,0.22)", stroke: "rgba(180,200,110,0.22)" },
+        { x: 1100, y: 90, w: 290, h: 250, fill: "rgba(90,100,50,0.22)", stroke: "rgba(180,200,110,0.22)" },
+        { x: 1520, y: 110, w: 300, h: 220, fill: "rgba(120,90,40,0.24)", stroke: "rgba(220,180,100,0.24)" },
+        { x: 70, y: 620, w: 290, h: 250, fill: "rgba(110,80,45,0.22)", stroke: "rgba(210,165,95,0.22)" },
+        { x: 500, y: 620, w: 290, h: 250, fill: "rgba(80,95,50,0.22)", stroke: "rgba(165,195,105,0.22)" },
+        { x: 1100, y: 620, w: 290, h: 250, fill: "rgba(80,95,50,0.22)", stroke: "rgba(165,195,105,0.22)" },
+        { x: 1520, y: 620, w: 300, h: 250, fill: "rgba(110,80,45,0.22)", stroke: "rgba(210,165,95,0.22)" },
+        { x: 260, y: 452, w: 1380, h: 80, fill: "rgba(120,95,45,0.18)", stroke: "rgba(205,170,95,0.20)" },
+      ],
+      torches: [
+        { x: 450, y: 13 }, { x: 1450, y: 13 }, { x: 450, y: 987 }, { x: 1450, y: 987 },
+        { x: 13, y: 300 }, { x: 13, y: 700 }, { x: 1887, y: 300 }, { x: 1887, y: 700 },
+        { x: 600, y: 428 }, { x: 1300, y: 428 }, { x: 600, y: 572 }, { x: 1300, y: 572 },
+      ],
+      beams: [
+        { x1: 480, x2: 700, x3: 950, x4: 560 },
+        { x1: 1000, x2: 1220, x3: 1420, x4: 1080 },
       ],
     },
   },
@@ -555,3 +817,4 @@ const sfxSwap = () => playSfx("roleSwap");
 const sfxCharge = () => playSfx("vortexCharge");
 const sfxReady = () => playSfx("ready");
 const sfxHeal = () => playSfx("ghostHeal");
+const sfxFake = () => playSfx("fakePickup");

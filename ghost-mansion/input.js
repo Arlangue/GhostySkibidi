@@ -165,14 +165,16 @@ function updateSelf(dt) {
 function updateGhost(gp, dt) {
   const hasMega = (gp.megaT || 0) > 0;
   if (hasMega) gp.megaT = Math.max(0, gp.megaT - dt); else gp.megaT = 0;
-  const cdRate = dt * (hasMega ? 1.5 : 1);
+  const wasSlowed = (gp.slowT || 0) > 0;
+  gp.slowT = wasSlowed ? Math.max(0, gp.slowT - dt) : 0;
+  const cdRate = dt * (hasMega ? MEGA_COOLDOWN_MULT : 1);
   gp.dashCd = Math.max(0, gp.dashCd - cdRate);
   gp.vortexCd = Math.max(0, gp.vortexCd - cdRate);
   if (gp.dashT > 0) gp.dashT -= dt;
 
   const { dx, dy } = moveDir();
   const moving = dx || dy;
-  const spdMult = hasMega ? MEGA_SPEED_MULT : 1;
+  const spdMult = (hasMega ? MEGA_SPEED_MULT : 1) * (wasSlowed ? SLOW_SPEED_MULT : 1);
   if (gp.dashT > 0) {
     const ds = MOVE_SPEED * DASH_MULT * spdMult;
     gp.x += Math.cos(gp.dashDir) * ds * dt;
@@ -202,7 +204,7 @@ function updateGhost(gp, dt) {
   const attackHeld = secondaryHeld();
   if (attackHeld && gp.vortexCd <= 0) {
     gp.charging = true;
-    gp.charge += dt / VORTEX_CHARGE * (hasMega ? 2 : 1);
+    gp.charge += dt / VORTEX_CHARGE * (hasMega ? MEGA_VORTEX_CHARGE_MULT : 1);
     if (gp.charge >= 1) {
       gp.charge = 0; gp.charging = false; gp.vortexCd = VORTEX_CD;
       requestVortex(gp);
@@ -220,12 +222,13 @@ function updateTracker(p, dt) {
   // pour qu'il ne déclenche pas un dash après un échange de rôle.
   consumePrimaryPress();
   const wantSidestep = consumeSecondaryPress();
-  p.sidestepCd = Math.max(0, p.sidestepCd - dt);
+  const mega = (p.megaT || 0) > 0;
+  p.sidestepCd = Math.max(0, p.sidestepCd - dt * (mega ? MEGA_COOLDOWN_MULT : 1));
   if (p.sidestepT > 0) p.sidestepT -= dt;
   if (p.fainted) { p.shining = false; return; }
 
-  const mega = (p.megaT || 0) > 0;
-  const spdMult = mega ? MEGA_SPEED_MULT : 1;
+  const slowMult = (p.slowT || 0) > 0 ? SLOW_SPEED_MULT : 1;
+  const spdMult = (mega ? MEGA_SPEED_MULT : 1) * slowMult;
   const { dx, dy } = moveDir();
   const moving = dx || dy;
   if (p.sidestepT > 0) {
@@ -258,7 +261,7 @@ function sendInput() {
     conn.send({
       type: "input", role: "ghost", x: p.x, y: p.y, aim: p.aim,
       dashT: Math.max(0, p.dashT || 0), dashDir: p.dashDir || 0,
-      charging: !!p.charging, charge: p.charge || 0, megaT: p.megaT || 0,
+      charging: !!p.charging, charge: p.charge || 0, megaT: p.megaT || 0, slowT: p.slowT || 0,
     });
   } else {
     conn.send({ type: "input", x: p.x, y: p.y, aim: p.aim, shine: primaryHeld() });
@@ -484,7 +487,7 @@ function renderPlayerList() {
     if (p.role === "tracker" && p.fainted) li.classList.add("fainted");
     const dot = document.createElement("span"); dot.className = "p-dot"; dot.style.background = p.color || GHOST_COLOR;
     const name = document.createElement("span"); name.className = "p-name";
-    name.textContent = p.name + (p.isSelf ? " (toi)" : "") + ((p.megaT || 0) > 0 ? " 🍗" : "") + ((p.goldT || 0) > 0 ? " ✨" : "");
+    name.textContent = p.name + (p.isSelf ? " (toi)" : "") + ((p.megaT || 0) > 0 ? " 🍗" : "") + ((p.goldT || 0) > 0 ? " ✨" : "") + ((p.slowT || 0) > 0 ? " 🐌" : "");
     const tag = document.createElement("span");
     if (p.role === "ghost") { tag.className = "p-tag ghost"; tag.textContent = "👻 Fantôme"; }
     else if (p.fainted) { tag.className = "p-tag fainted"; tag.textContent = "assommé"; }
@@ -564,7 +567,7 @@ function renderControlsHint(me) {
     : "esquive";
   const swapLabel = isGhost ? "échanger avec un Traqueur" : "échanger avec le Fantôme";
   const extra = isGhost
-    ? "<div>Ramasse les 💚 orbes de soin (rendent de la vie) et le 🍗 Mega Cooking (vitesse + talents boostés)</div>"
+    ? "<div>Ramasse les 💚 orbes de soin (rendent de la vie) et le 🍗 Mega Cooking (vitesse + capacités accélérées)</div>"
     : "<div>Éclairer un coéquipier assommé : le réveiller</div>" +
       "<div>Ramasse les ✨ batteries dorées et le 🍗 Mega Cooking !</div>";
   const html =

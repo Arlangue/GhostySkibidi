@@ -23,10 +23,11 @@ function hostSimulate(dt) {
   if (!gp) return;
   const trackers = Object.values(players).filter((p) => p.role === "tracker");
 
-  // Durées des buffs des Traqueurs (le megaT du fantôme est géré par son propre updateGhost)
+  // Durées des buffs/malus des Traqueurs (le megaT/slowT du fantôme est géré par son propre updateGhost)
   for (const t of trackers) {
     t.goldT = Math.max(0, (t.goldT || 0) - dt);
     t.megaT = Math.max(0, (t.megaT || 0) - dt);
+    t.slowT = Math.max(0, (t.slowT || 0) - dt);
   }
 
   // La lumière des Traqueurs blesse et révèle le fantôme
@@ -94,6 +95,13 @@ function updateGoldenBatteries(dt, trackers) {
     }
     if (!picker) continue;
     goldenBatteries.splice(i, 1);
+    if (b.fake) {
+      picker.slowT = SLOW_DURATION;
+      const ev = { type: "golden", kind: "pickup", fake: true, id: picker.id, name: picker.name, x: b.x, y: b.y };
+      broadcastToAll(ev);
+      onGoldenPickupEvent(ev);
+      continue;
+    }
     picker.battery = BATTERY_MAX;
     picker.goldT = GOLDEN_BATTERY_BUFF;
     const ev = { type: "golden", kind: "pickup", id: picker.id, name: picker.name, x: b.x, y: b.y };
@@ -108,7 +116,7 @@ function spawnGoldenBattery(announce = true) {
     return true;
   });
   if (!spot) return null;
-  const item = { id: goldenNextId++, x: spot.x, y: spot.y };
+  const item = { id: goldenNextId++, x: spot.x, y: spot.y, fake: Math.random() < FAKE_PICKUP_CHANCE };
   goldenBatteries.push(item);
   if (announce) {
     const ev = { type: "golden", kind: "spawn", x: item.x, y: item.y };
@@ -121,7 +129,15 @@ function onGoldenSpawnEvent(ev) {
   popups.push({ x: ev.x, y: ev.y, text: "✨ Batterie dorée !", life: 1.4, color: "#ffd45e" });
   sfxGoldenSpawn();
 }
+function onFakePickupEvent(ev) {
+  popups.push({ x: ev.x, y: ev.y, text: "😵 Faux ! Ralenti " + SLOW_DURATION + " s", life: 1.5, color: "#ff5d73" });
+  sfxFake();
+  if (ev.id === myId) {
+    showToast("😵 Faux objet ! Tu es ralenti " + SLOW_DURATION + " s (-" + Math.round((1 - SLOW_SPEED_MULT) * 100) + " % vitesse)");
+  }
+}
 function onGoldenPickupEvent(ev) {
+  if (ev.fake) { onFakePickupEvent(ev); return; }
   const p = players[ev.id];
   if (p) { p.goldT = GOLDEN_BATTERY_BUFF; p.battery = BATTERY_MAX; }
   popups.push({ x: ev.x, y: ev.y, text: "✨ Batterie dorée !", life: 1.3, color: "#ffd45e" });
@@ -140,14 +156,21 @@ function updateGhostHeals(dt, gp) {
   for (let i = ghostHeals.length - 1; i >= 0; i--) {
     const h = ghostHeals[i];
     if (dist(gp.x, gp.y, h.x, h.y) > GHOST_HEAL_PICKUP_RADIUS) continue;
-    // Ne pas gaspiller un soin si le fantôme est déjà au maximum de vie.
-    if (ghostHealth >= ghostMaxHealth) continue;
+    // Un faux soin est piégé même à pleine vie ; un vrai soin n'est pas gaspillé au maximum.
+    if (!h.fake && ghostHealth >= ghostMaxHealth) continue;
     ghostHeals.splice(i, 1);
+    if (h.fake) {
+      gp.slowT = SLOW_DURATION;
+      const ev = { type: "heal", kind: "pickup", fake: true, id: gp.id, name: gp.name, x: h.x, y: h.y };
+      broadcastToAll(ev);
+      onGhostHealPickupEvent(ev);
+      continue;
+    }
     const before = ghostHealth;
     ghostHealth = Math.min(ghostMaxHealth, ghostHealth + GHOST_HEAL_AMOUNT);
     const healed = Math.max(0, ghostHealth - before);
     const ev = {
-      type: "heal", kind: "pickup", x: h.x, y: h.y,
+      type: "heal", kind: "pickup", id: gp.id, name: gp.name, x: h.x, y: h.y,
       amount: GHOST_HEAL_AMOUNT, healed: Math.round(healed), health: Math.round(ghostHealth),
     };
     broadcastToAll(ev);
@@ -162,11 +185,12 @@ function spawnGhostHeal(announce = true) {
     return true;
   });
   if (!spot) return null;
-  const item = { id: ghostHealNextId++, x: spot.x, y: spot.y };
+  const item = { id: ghostHealNextId++, x: spot.x, y: spot.y, fake: Math.random() < FAKE_PICKUP_CHANCE };
   ghostHeals.push(item);
   return item;
 }
 function onGhostHealPickupEvent(ev) {
+  if (ev.fake) { onFakePickupEvent(ev); return; }
   const gain = ev.healed != null ? ev.healed : (ev.amount != null ? ev.amount : GHOST_HEAL_AMOUNT);
   popups.push({ x: ev.x, y: ev.y, text: "💚 +" + gain, life: 1.3, color: "#46e07a" });
   sfxHeal();
@@ -181,7 +205,7 @@ function spawnMegaItem(announce = true) {
     return true;
   });
   if (!spot) return null;
-  megaItem = { x: spot.x, y: spot.y };
+  megaItem = { x: spot.x, y: spot.y, fake: Math.random() < FAKE_PICKUP_CHANCE };
   if (announce) {
     const ev = { type: "mega", kind: "spawn", x: spot.x, y: spot.y };
     broadcastToAll(ev);
@@ -205,9 +229,16 @@ function updateMegaCooking(dt) {
     if (dist(p.x, p.y, megaItem.x, megaItem.y) <= MEGA_PICKUP_RADIUS) { picker = p; break; }
   }
   if (!picker) return;
-  const px = megaItem.x, py = megaItem.y;
+  const px = megaItem.x, py = megaItem.y, fake = !!megaItem.fake;
   megaItem = null;
   megaRespawnCd = rand(MEGA_RESPAWN_MIN, MEGA_RESPAWN_MAX);
+  if (fake) {
+    picker.slowT = SLOW_DURATION;
+    const ev = { type: "mega", kind: "pickup", fake: true, id: picker.id, name: picker.name, x: px, y: py };
+    broadcastToAll(ev);
+    onMegaPickupEvent(ev);
+    return;
+  }
   picker.megaT = MEGA_COOKING_BUFF;
   const ev = { type: "mega", kind: "pickup", id: picker.id, name: picker.name, x: px, y: py };
   broadcastToAll(ev);
@@ -218,11 +249,12 @@ function onMegaSpawnEvent(ev) {
   // seul le ramassage (onMegaPickupEvent) déclenche un retour visuel et sonore.
 }
 function onMegaPickupEvent(ev) {
+  if (ev.fake) { onFakePickupEvent(ev); return; }
   const p = players[ev.id];
   if (p) p.megaT = MEGA_COOKING_BUFF;
   popups.push({ x: ev.x, y: ev.y, text: "🍗 MEGA COOKING !", life: 1.7, color: "#ffb347" });
   sfxMega();
-  showToast("🍗 " + ev.name + " dévore le Mega Cooking : vitesse +" + Math.round((MEGA_SPEED_MULT - 1) * 100) + " % et talents boostés (" + MEGA_COOKING_BUFF + " s) !");
+  showToast("🍗 " + ev.name + " dévore le Mega Cooking : vitesse +" + Math.round((MEGA_SPEED_MULT - 1) * 100) + " %, capacités accélérées et vortex surchargé (" + MEGA_COOKING_BUFF + " s) !");
 }
 
 /* ----- Éclair de lumière (révélation sans dégâts) ----- */
@@ -333,7 +365,7 @@ function performRoleSwap(aId, bId) {
 
   // L'ancien Traqueur devient Fantôme (au centre du manoir)
   oldTracker.role = "ghost"; oldTracker.character = null; oldTracker.color = GHOST_COLOR;
-  oldTracker.shining = false; oldTracker.fainted = false; oldTracker.reviveProgress = 0; oldTracker.goldT = 0;
+  oldTracker.shining = false; oldTracker.fainted = false; oldTracker.reviveProgress = 0; oldTracker.goldT = 0; oldTracker.slowT = 0;
   resetGhostState(oldTracker);
   const gs = getGhostSpawn();
   oldTracker.x = gs.x; oldTracker.y = gs.y; oldTracker.rx = gs.x; oldTracker.ry = gs.y;
@@ -343,7 +375,7 @@ function performRoleSwap(aId, bId) {
   oldGhost.color = (CHARACTERS[oldChar] || {}).color || "#46e07a";
   oldGhost.fainted = false; oldGhost.reviveProgress = 0; oldGhost.battery = BATTERY_MAX; oldGhost.shining = false;
   oldGhost.sidestepT = 0; oldGhost.sidestepCd = 0; oldGhost.sidestepDir = 0;
-  oldGhost.hp = TRACKER_MAX_HP; oldGhost.goldT = 0; oldGhost.megaT = 0;
+  oldGhost.hp = TRACKER_MAX_HP; oldGhost.goldT = 0; oldGhost.megaT = 0; oldGhost.slowT = 0;
   oldGhost.dashT = 0; oldGhost.dashCd = 0;
   const trackerList = Object.values(players).filter((p) => p.role === "tracker");
   const ti = Math.max(0, trackerList.indexOf(oldGhost));
@@ -372,23 +404,25 @@ function applyRoles(d) {
     p.role = info.role;
     p.character = info.character || null;
     p.color = info.color || (info.role === "ghost" ? GHOST_COLOR : p.color);
-    if (changed) {
+    if (changed || d.silent) {
       if (typeof info.x === "number" && typeof info.y === "number") {
         p.x = info.x; p.y = info.y; p.rx = info.x; p.ry = info.y;
       }
       if (info.role === "ghost") {
         resetGhostState(p);
-        p.shining = false; p.fainted = false; p.ghostDist = 0; p.goldT = 0;
+        p.shining = false; p.fainted = false; p.reviveProgress = 0; p.ghostDist = 0; p.goldT = 0; p.megaT = 0; p.slowT = 0;
+        p.battery = BATTERY_MAX; p.hp = TRACKER_MAX_HP;
       } else {
         p.fainted = false; p.reviveProgress = 0; p.battery = BATTERY_MAX; p.shining = false;
         p.sidestepT = 0; p.sidestepCd = 0; p.sidestepDir = 0; p.ghostDist = 9999;
-        p.hp = TRACKER_MAX_HP; p.goldT = 0; p.megaT = 0; p.dashT = 0; p.dashCd = 0;
+        p.hp = TRACKER_MAX_HP; p.goldT = 0; p.megaT = 0; p.slowT = 0; p.dashT = 0; p.dashCd = 0;
+        p.charging = false; p.charge = 0; p.vortexCd = 0;
       }
     }
   }
   if (myId === ghostId) revealedT = 0;
   closeSwapUI();
-  showToast("🔄 Rôles échangés : " + ghostName + " est le Fantôme Or !");
+  if (!d.silent) showToast("🔄 Rôles échangés : " + ghostName + " est le Fantôme Or !");
 }
 
 /* ----- Snapshot / apply (réseau) ----- */
@@ -404,13 +438,14 @@ function worldSnapshot() {
     dashing: gp ? gp.dashT > 0 : false,
     charging: gp ? !!gp.charging : false,
     mega: gp ? (gp.megaT || 0) > 0 : false,
+    slow: gp ? (gp.slowT || 0) > 0 : false,
   };
   const trackers = Object.values(players).filter((p) => p.role === "tracker").map((t) => ({
     id: t.id, name: t.name, character: t.character, color: t.color,
     x: t.x, y: t.y, aim: t.aim,
     shining: t.shining && !t.fainted && t.battery > 0,
     battery: t.battery, fainted: t.fainted, reviveProgress: t.reviveProgress, ghostDist: t.ghostDist,
-    hp: t.hp == null ? TRACKER_MAX_HP : t.hp, goldT: t.goldT || 0, megaT: t.megaT || 0,
+    hp: t.hp == null ? TRACKER_MAX_HP : t.hp, goldT: t.goldT || 0, megaT: t.megaT || 0, slowT: t.slowT || 0,
   }));
   return {
     phase, mapId: ACTIVE_MAP.id, timeLeft, ghost, trackers, ghostName, ghostId, epoch: posEpoch,
@@ -444,14 +479,14 @@ function applyWorld(d) {
       ex.battery = ts.battery; ex.fainted = ts.fainted;
       ex.reviveProgress = ts.reviveProgress; ex.ghostDist = ts.ghostDist;
       ex.hp = ts.hp == null ? TRACKER_MAX_HP : ts.hp;
-      ex.goldT = ts.goldT || 0; ex.megaT = ts.megaT || 0;
+      ex.goldT = ts.goldT || 0; ex.megaT = ts.megaT || 0; ex.slowT = ts.slowT || 0;
       if (ts.id !== myId) { ex.x = ts.x; ex.y = ts.y; ex.aim = ts.aim; ex.shining = ts.shining; }
       else if (epochChanged) { ex.x = ts.x; ex.y = ts.y; ex.rx = ts.x; ex.ry = ts.y; ex.aim = ts.aim; ex.shining = ts.shining; }
       next[ts.id] = ex;
     } else {
       next[ts.id] = { ...ts, role: "tracker", rx: ts.x, ry: ts.y, isSelf: ts.id === myId,
         sidestepT: 0, sidestepCd: 0, sidestepDir: 0, hp: ts.hp == null ? TRACKER_MAX_HP : ts.hp,
-        goldT: ts.goldT || 0, megaT: ts.megaT || 0 };
+        goldT: ts.goldT || 0, megaT: ts.megaT || 0, slowT: ts.slowT || 0 };
     }
   }
   if (players[myId] && !next[myId]) next[myId] = players[myId];
@@ -481,8 +516,35 @@ function startMatch() {
   // La carte sélectionnée par l'hôte est appliquée avant de placer les joueurs et les objets.
   setActiveMap(getSelectedMapId());
   if (typeof resize === "function") resize();
+
+  // Rôles aléatoires à chaque manche (première partie comme revanche) :
+  // un joueur tiré au sort devient Fantôme Or, tous les autres sont Traqueurs.
+  const allPlayers = Object.values(players).filter((p) => p.role === "ghost" || p.role === "tracker");
+  const ghostPick = allPlayers.length ? allPlayers[Math.floor(Math.random() * allPlayers.length)] : null;
+  const trackers = [];
+  let ti = 0;
+  for (const p of allPlayers) {
+    if (p === ghostPick) {
+      p.role = "ghost"; p.character = null; p.color = GHOST_COLOR;
+      resetGhostState(p);
+      p.shining = false; p.fainted = false; p.reviveProgress = 0; p.goldT = 0; p.megaT = 0; p.slowT = 0;
+      p.battery = BATTERY_MAX; p.hp = TRACKER_MAX_HP;
+    } else {
+      const ch = CHAR_ORDER[ti % CHAR_ORDER.length];
+      p.role = "tracker"; p.character = ch;
+      p.color = (CHARACTERS[ch] || {}).color || "#46e07a";
+      p.fainted = false; p.reviveProgress = 0; p.battery = BATTERY_MAX; p.shining = false;
+      p.sidestepT = 0; p.sidestepCd = 0; p.sidestepDir = 0; p.ghostDist = 9999;
+      p.hp = TRACKER_MAX_HP; p.goldT = 0; p.megaT = 0; p.slowT = 0;
+      p.dashT = 0; p.dashCd = 0; p.charging = false; p.charge = 0; p.vortexCd = 0;
+      trackers.push(p);
+      ti++;
+    }
+  }
+  if (ghostPick) { ghostId = ghostPick.id; ghostName = ghostPick.name; }
+  else { ghostId = null; ghostName = ""; }
+
   // La vie max du Fantôme dépend du nombre de Traqueurs (1→100, 2→150, 3→200, 4→250).
-  const trackers = Object.values(players).filter((p) => p.role === "tracker");
   ghostMaxHealth = computeGhostMaxHealth(trackers.length);
   ghostHealth = ghostMaxHealth;
   timeLeft = MATCH_TIME; revealedT = 0;
@@ -498,19 +560,15 @@ function startMatch() {
   megaItem = null; megaRespawnCd = 0;
   posEpoch++;
 
-  const gp = players[ghostId];
+  // Placement APRÈS l'attribution des rôles.
+  const gp = ghostPick;
   if (gp) {
-    resetGhostState(gp);
-    gp.fainted = false;
     const sp = getGhostSpawn();
     gp.x = sp.x; gp.y = sp.y; gp.rx = gp.x; gp.ry = gp.y;
   }
   trackers.forEach((t, i) => {
     const sp = getTrackerSpawn(i, trackers.length);
     t.x = sp.x; t.y = sp.y; t.rx = t.x; t.ry = t.y;
-    t.fainted = false; t.reviveProgress = 0; t.battery = BATTERY_MAX;
-    t.shining = false; t.sidestepT = 0; t.sidestepCd = 0; t.ghostDist = 9999;
-    t.hp = TRACKER_MAX_HP; t.goldT = 0; t.megaT = 0;
   });
   spawnGoldenBattery(false);
   spawnGoldenBattery(false);
@@ -519,6 +577,8 @@ function startMatch() {
   if (!spawnMegaItem(false)) megaRespawnCd = 2;
   vortexRings.length = 0; popups.length = 0;
   phase = "playing";
+  // Rôles silencieux (sans toast « Rôles échangés ») puis snapshot du monde.
+  broadcastToAll({ ...rolesSnapshot(), silent: true });
   broadcastToAll({ type: "world", ...worldSnapshot() });
   updateOverlays();
 }

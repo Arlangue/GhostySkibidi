@@ -1070,6 +1070,12 @@
       vBell(sfxBus, t + 0.24, mtof(84), { gain: 0.05, dur: 1.0, ratio: 3.0, index: 0.9, pan: 0.1 });
       vBlip(sfxBus, t, 196, 294, 0.3, { types: ["sine", "triangle"], mix: [0.9, 0.4], gain: 0.06, attack: 0.04 });
       vNoise(sfxBus, t + 0.04, 0.42, { type: "bandpass", f0: 1500, f1: 2300, q: 0.7, gain: 0.024, attack: 0.14, freqDur: 0.6 });
+    } },
+    fakePickup: { throttle: 120, fn: function (t) {
+      // faux objet : glissando faussé et descendant + petit "pop" comique
+      vBlip(sfxBus, t, 440, 130, 0.42, { types: ["triangle", "sawtooth"], mix: [0.7, 0.18], gain: 0.12, attack: 0.012 });
+      vBlip(sfxBus, t + 0.08, 330, 92, 0.38, { types: ["sine", "square"], mix: [0.8, 0.12], gain: 0.075, attack: 0.012 });
+      vDrum(sfxBus, t + 0.02, 130, 58, 0.24, { gain: 0.22, glide: 0.1 });
     } }
   };
   const SFX_ALIASES = {
@@ -1088,6 +1094,7 @@
     revived: "revive", wake: "revive", trackerRevive: "revive",
     battery: "goldenBattery", golden: "goldenBattery", goldenBatteryPickup: "goldenBattery", batteryPickup: "goldenBattery",
     heal: "ghostHeal", ghostPickup: "ghostHeal", ghostHealPickup: "ghostHeal", healPickup: "ghostHeal", pickupHeal: "ghostHeal",
+    fake: "fakePickup", itemFake: "fakePickup", fakeItem: "fakePickup", trap: "fakePickup",
     flash: "lightFlash", reveal: "lightFlash", lightReveal: "lightFlash", flashReveal: "lightFlash",
     swap: "roleSwap", roleSwapped: "roleSwap", roleswap: "roleSwap",
     cooking: "megaCooking", mega: "megaCooking", megaCookingPickup: "megaCooking", megaCook: "megaCooking", buff: "megaCooking",

@@ -1,0 +1,128 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1600 1000" width="1600" height="1000" preserveAspectRatio="none" role="img" aria-label="Manoir hanté">
+  <defs>
+    <linearGradient id="mh-bg" x1="0" y1="0" x2="0" y2="1">
+      <stop offset="0" stop-color="#1c1044"/>
+      <stop offset="0.55" stop-color="#2e1a5e"/>
+      <stop offset="1" stop-color="#40237c"/>
+    </linearGradient>
+    <radialGradient id="mh-moon" cx="0.5" cy="0.45" r="0.55">
+      <stop offset="0" stop-color="#fffbe6"/>
+      <stop offset="0.6" stop-color="#e6dcff"/>
+      <stop offset="1" stop-color="#a892ff" stop-opacity="0.25"/>
+    </radialGradient>
+    <radialGradient id="mh-moonglow" cx="0.5" cy="0.5" r="0.5">
+      <stop offset="0" stop-color="#bfa8ff" stop-opacity="0.55"/>
+      <stop offset="0.5" stop-color="#7d5cff" stop-opacity="0.2"/>
+      <stop offset="1" stop-color="#7d5cff" stop-opacity="0"/>
+    </radialGradient>
+    <linearGradient id="mh-win" x1="0" y1="0" x2="0" y2="1">
+      <stop offset="0" stop-color="#e8eeff"/>
+      <stop offset="0.45" stop-color="#a8c0ff"/>
+      <stop offset="1" stop-color="#5c6fe0"/>
+    </linearGradient>
+    <linearGradient id="mh-panel" x1="0" y1="0" x2="0" y2="1">
+      <stop offset="0" stop-color="#2a1858"/>
+      <stop offset="1" stop-color="#1a0e3a"/>
+    </linearGradient>
+    <linearGradient id="mh-fog" x1="0" y1="0" x2="1" y2="0">
+      <stop offset="0" stop-color="#b49cff" stop-opacity="0"/>
+      <stop offset="0.5" stop-color="#b49cff" stop-opacity="0.28"/>
+      <stop offset="1" stop-color="#b49cff" stop-opacity="0"/>
+    </linearGradient>
+    <radialGradient id="mh-vig" cx="0.5" cy="0.48" r="0.72">
+      <stop offset="0" stop-color="#05001a" stop-opacity="0"/>
+      <stop offset="0.62" stop-color="#05001a" stop-opacity="0.12"/>
+      <stop offset="1" stop-color="#05001a" stop-opacity="0.72"/>
+    </radialGradient>
+  </defs>
+
+  <!-- fond indigo -->
+  <rect width="1600" height="1000" fill="url(#mh-bg)"/>
+
+  <!-- lune -->
+  <circle cx="800" cy="150" r="300" fill="url(#mh-moonglow)"/>
+  <circle cx="800" cy="150" r="92" fill="url(#mh-moon)"/>
+  <circle cx="768" cy="124" r="16" fill="#b8a6e8" opacity="0.45"/>
+  <circle cx="836" cy="176" r="22" fill="#b8a6e8" opacity="0.4"/>
+  <circle cx="822" cy="116" r="10" fill="#b8a6e8" opacity="0.35"/>
+
+  <!-- rosace / vitrail au-dessus des fenêtres -->
+  <g opacity="0.85">
+    <circle cx="800" cy="340" r="64" fill="none" stroke="#8f7bff" stroke-width="6"/>
+    <circle cx="800" cy="340" r="34" fill="none" stroke="#c9b8ff" stroke-width="5"/>
+    <path d="M800 276 V404 M736 340 H864 M755 295 L845 385 M845 295 L755 385" stroke="#b3a0ff" stroke-width="4" opacity="0.8"/>
+  </g>
+
+  <!-- grandes fenêtres gothiques en ogive -->
+  <g>
+    <!-- fenêtre gauche -->
+    <path d="M105 560 V 330 Q105 170 225 140 Q345 170 345 330 V560 Z" fill="url(#mh-win)" stroke="#a98cff" stroke-width="10"/>
+    <path d="M225 140 V560 M105 380 H345 M105 460 H345" stroke="#3a2582" stroke-width="7" opacity="0.85"/>
+    <path d="M225 140 V300 M150 320 L225 200 L300 320" fill="none" stroke="#3a2582" stroke-width="5" opacity="0.6"/>
+    <!-- fenêtre centrale (plus haute) -->
+    <path d="M620 600 V 320 Q620 130 800 95 Q980 130 980 320 V600 Z" fill="url(#mh-win)" stroke="#b79bff" stroke-width="12"/>
+    <path d="M800 95 V600 M620 360 H980 M620 470 H980" stroke="#3a2582" stroke-width="8" opacity="0.85"/>
+    <path d="M800 95 V300 M680 330 L800 180 L920 330" fill="none" stroke="#3a2582" stroke-width="6" opacity="0.6"/>
+    <!-- fenêtre droite -->
+    <path d="M1255 560 V 330 Q1255 170 1375 140 Q1495 170 1495 330 V560 Z" fill="url(#mh-win)" stroke="#a98cff" stroke-width="10"/>
+    <path d="M1375 140 V560 M1255 380 H1495 M1255 460 H1495" stroke="#3a2582" stroke-width="7" opacity="0.85"/>
+    <path d="M1375 140 V300 M1300 320 L1375 200 L1450 320" fill="none" stroke="#3a2582" stroke-width="5" opacity="0.6"/>
+  </g>
+
+  <!-- reflets de lumière des fenêtres sur le sol / les murs -->
+  <g opacity="0.22" fill="#c8d6ff">
+    <path d="M105 560 H345 L420 820 H30 Z"/>
+    <path d="M620 600 H980 L1100 900 H500 Z"/>
+    <path d="M1255 560 H1495 L1570 820 H1180 Z"/>
+  </g>
+
+  <!-- lambris / boiseries gothiques -->
+  <g fill="url(#mh-panel)" stroke="#5b3da8" stroke-width="4">
+    <rect x="0" y="620" width="90" height="380"/>
+    <rect x="390" y="620" width="90" height="380"/>
+    <rect x="1120" y="620" width="90" height="380"/>
+    <rect x="1510" y="620" width="90" height="380"/>
+  </g>
+  <g fill="none" stroke="#6f4cc4" stroke-width="4" opacity="0.75">
+    <path d="M45 640 V 900 M45 680 Q15 720 45 760 Q75 720 45 680 M45 800 Q15 840 45 880 Q75 840 45 800"/>
+    <path d="M435 640 V 900 M435 680 Q405 720 435 760 Q465 720 435 680 M435 800 Q405 840 435 880 Q465 840 435 800"/>
+    <path d="M1165 640 V 900 M1165 680 Q1135 720 1165 760 Q1195 720 1165 680 M1165 800 Q1135 840 1165 880 Q1195 840 1165 800"/>
+    <path d="M1555 640 V 900 M1555 680 Q1525 720 1555 760 Q1585 720 1555 680 M1555 800 Q1525 840 1555 880 Q1585 840 1555 800"/>
+  </g>
+
+  <!-- motifs damassés (losanges et fleurons) -->
+  <g fill="#a98cff" opacity="0.2">
+    <path d="M180 700 l26 34 -26 34 -26 -34 Z"/>
+    <path d="M560 720 l26 34 -26 34 -26 -34 Z"/>
+    <path d="M1040 700 l26 34 -26 34 -26 -34 Z"/>
+    <path d="M1420 730 l26 34 -26 34 -26 -34 Z"/>
+    <path d="M300 850 l22 28 -22 28 -22 -28 Z"/>
+    <path d="M800 840 l26 34 -26 34 -26 -34 Z"/>
+    <path d="M1300 850 l22 28 -22 28 -22 -28 Z"/>
+  </g>
+  <g fill="none" stroke="#c9b8ff" stroke-width="3" opacity="0.28">
+    <path d="M180 734 q30 -34 0 -68 q-30 34 0 68 M280 764 q26 -30 0 -60 q-26 30 0 60"/>
+    <path d="M800 874 q30 -34 0 -68 q-30 34 0 68 M700 724 q26 -30 0 -60 q-26 30 0 60"/>
+    <path d="M1040 734 q30 -34 0 -68 q-30 34 0 68 M1420 764 q26 -30 0 -60 q-26 30 0 60"/>
+  </g>
+
+  <!-- brume spectrale -->
+  <ellipse cx="300" cy="690" rx="520" ry="70" fill="url(#mh-fog)"/>
+  <ellipse cx="1250" cy="760" rx="560" ry="80" fill="url(#mh-fog)"/>
+  <ellipse cx="800" cy="900" rx="680" ry="90" fill="url(#mh-fog)" opacity="0.7"/>
+
+  <!-- chandeliers / suspensions -->
+  <g stroke="#d9c6ff" stroke-width="4" fill="#f2e8ff" opacity="0.85">
+    <path d="M300 0 V150" fill="none"/>
+    <circle cx="300" cy="165" r="14"/>
+    <path d="M270 165 q30 34 60 0" fill="none"/>
+    <circle cx="270" cy="170" r="7"/><circle cx="330" cy="170" r="7"/>
+    <path d="M1300 0 V150" fill="none"/>
+    <circle cx="1300" cy="165" r="14"/>
+    <path d="M1270 165 q30 34 60 0" fill="none"/>
+    <circle cx="1270" cy="170" r="7"/><circle cx="1330" cy="170" r="7"/>
+  </g>
+
+  <!-- vignette -->
+  <rect width="1600" height="1000" fill="url(#mh-vig)"/>
+</svg>
