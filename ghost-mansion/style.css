@@ -151,6 +151,8 @@ input[type="text"]:focus { border-color: var(--accent); box-shadow: 0 0 0 3px rg
   transition: width 0.2s;
 }
 .ghp-val { font-size: 14px; font-weight: 800; color: var(--ghost-gold); min-width: 34px; }
+.ghost-hp.own .ghp-label { color: var(--ghost-gold); }
+.ghost-hp.own .ghp-bar { box-shadow: 0 0 0 1px rgba(255, 212, 94, 0.5), 0 0 14px rgba(255, 212, 94, 0.25); }
 .trackers-val { font-size: 22px; font-weight: 800; color: var(--accent); }
 
 .room-pill {
@@ -243,8 +245,24 @@ input[type="text"]:focus { border-color: var(--accent); box-shadow: 0 0 0 3px rg
 .meter-bar { height: 12px; border-radius: 999px; background: rgba(255, 255, 255, 0.1); overflow: hidden; }
 .battery-fill { height: 100%; width: 100%; background: linear-gradient(90deg, #5dffd0, #46e07a); transition: width 0.15s; }
 .battery-fill.low { background: linear-gradient(90deg, #ff5d73, #ff9d2e); }
+.battery-fill.gold { background: linear-gradient(90deg, #ffe27a, #ffb62e); box-shadow: 0 0 10px rgba(255, 190, 60, 0.7); }
 .vortex-fill { height: 100%; width: 0%; background: linear-gradient(90deg, #b06cff, #6a4bd8); transition: width 0.1s; }
 .dash-fill { height: 100%; width: 100%; background: linear-gradient(90deg, #5db2ff, #2f6fd4); transition: width 0.1s; }
+.meter-time { float: right; color: #ffb347; font-weight: 800; }
+.mega-fill { height: 100%; width: 0%; background: linear-gradient(90deg, #ffb347, #ff5d3a); transition: width 0.1s; }
+.btn-swap { padding: 9px 12px; font-size: 13px; }
+.swap-list { margin-bottom: 14px; }
+.swap-list li { padding: 0; background: transparent; }
+.swap-list li.swap-empty { padding: 8px 12px; color: var(--muted); font-size: 13px; text-align: center; display: block; }
+.swap-pick {
+  width: 100%; display: flex; align-items: center; gap: 8px; padding: 9px 12px; border-radius: 10px;
+  border: 1px solid var(--border); background: rgba(255, 255, 255, 0.06); color: var(--text);
+  font: inherit; font-size: 14px; cursor: pointer; text-align: left; transition: background 0.12s, border-color 0.12s;
+}
+.swap-pick:hover { background: rgba(255, 255, 255, 0.13); border-color: var(--accent); }
+.swap-pick .p-dot { width: 12px; height: 12px; border-radius: 50%; flex-shrink: 0; }
+.swap-pick .p-name { flex: 1; font-weight: 700; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.swap-pick .p-role { font-size: 12px; color: var(--muted); margin-left: auto; }
 
 .legend { border-top: 1px solid var(--border); padding-top: 12px; font-size: 12px; color: var(--muted); display: flex; flex-direction: column; gap: 5px; }
 .dot { display: inline-block; width: 10px; height: 10px; border-radius: 50%; margin-right: 6px; vertical-align: middle; }
@@ -274,4 +292,165 @@ input[type="text"]:focus { border-color: var(--accent); box-shadow: 0 0 0 3px rg
   .hud-center { gap: 10px; }
   .ghp-bar { width: 120px; }
   .title { font-size: 42px; }
+}
+
+/* ============================================================
+   JUICE / GAME FEEL — HUD, overlays, retours visuels
+   ============================================================ */
+
+/* --- Barre de vie du fantôme : traînée de dégâts + secousse + alerte --- */
+.ghp-bar { position: relative; }
+.ghp-trail {
+  position: absolute; top: 0; bottom: 0; left: 0; width: 100%; height: 100%;
+  background: linear-gradient(90deg, rgba(255,255,255,0.95), rgba(255,214,120,0.85));
+  box-shadow: 0 0 10px rgba(255,236,180,0.85);
+  border-radius: 999px;
+}
+.ghp-fill {
+  position: relative; z-index: 1; border-radius: 999px;
+  transition: width 0.08s linear;
+  box-shadow: 0 0 10px rgba(255,212,94,0.45);
+}
+.ghost-hp.hit-shake { animation: ghp-shake 0.3s cubic-bezier(.36,.07,.19,.97); }
+@keyframes ghp-shake {
+  0% { transform: translate(0, 0); }
+  15% { transform: translate(-4px, 1px) rotate(-0.6deg); }
+  30% { transform: translate(4px, -1px) rotate(0.5deg); }
+  45% { transform: translate(-3px, 0); }
+  60% { transform: translate(2px, 1px); }
+  80% { transform: translate(-1px, 0); }
+  100% { transform: translate(0, 0); }
+}
+.ghost-hp.low-hp .ghp-bar { animation: ghp-low 0.85s ease-in-out infinite; border-color: rgba(255,93,115,0.75); }
+.ghost-hp.low-hp .ghp-fill { background: linear-gradient(90deg, #ff5d73, #ff9d2e); }
+.ghost-hp.low-hp .ghp-val,
+.ghost-hp.low-hp .ghp-label { color: #ff8a9a; text-shadow: 0 0 10px rgba(255,93,115,0.7); }
+@keyframes ghp-low {
+  0%, 100% { box-shadow: 0 0 0 0 rgba(255,93,115,0); }
+  50% { box-shadow: 0 0 14px 2px rgba(255,93,115,0.6); }
+}
+
+/* --- Bandeau CONTACT --- */
+.contact-callout {
+  position: absolute; top: 58px; left: 50%; transform: translate(-50%, -8px) scale(0.9);
+  opacity: 0; pointer-events: none; z-index: 4;
+  font-weight: 900; letter-spacing: 1.5px; font-size: 15px; color: #2a1700;
+  background: linear-gradient(180deg, #fff3c4, #ffd45e);
+  border: 2px solid rgba(255,255,255,0.78);
+  padding: 6px 16px; border-radius: 999px;
+  box-shadow: 0 0 22px rgba(255,212,94,0.75), 0 6px 18px rgba(0,0,0,0.45);
+  transition: opacity 0.12s ease, transform 0.12s ease;
+}
+.contact-callout.on {
+  opacity: 1; transform: translate(-50%, 0) scale(1);
+  animation: contact-throb 0.34s ease-in-out infinite alternate;
+}
+@keyframes contact-throb {
+  from { box-shadow: 0 0 14px rgba(255,212,94,0.55), 0 6px 18px rgba(0,0,0,0.45); }
+  to { box-shadow: 0 0 30px rgba(255,235,170,0.95), 0 6px 18px rgba(0,0,0,0.45); }
+}
+
+/* --- Alerte batterie faible --- */
+.meter.low .meter-bar { animation: meter-low 0.75s ease-in-out infinite; }
+.meter.low .meter-label { color: #ff8a9a; text-shadow: 0 0 10px rgba(255,93,115,0.6); }
+@keyframes meter-low {
+  0%, 100% { box-shadow: 0 0 0 0 rgba(255,93,115,0); }
+  50% { box-shadow: 0 0 14px 2px rgba(255,93,115,0.6); }
+}
+
+/* --- Proximité : lueur --- */
+.prox-fill { box-shadow: 0 0 8px rgba(255,93,115,0.5); }
+
+/* --- Alerte vortex : pulsation plus lisible --- */
+.charge-warn { animation: charge-pulse 0.5s ease-in-out infinite alternate; letter-spacing: 0.5px; }
+@keyframes charge-pulse {
+  from { transform: translateX(-50%) scale(1); box-shadow: 0 8px 24px rgba(255,93,115,0.35); }
+  to { transform: translateX(-50%) scale(1.06); box-shadow: 0 8px 34px rgba(255,93,115,0.8), 0 0 0 4px rgba(255,93,115,0.18); }
+}
+
+/* --- Boutons : reflet au survol, rebond, halo --- */
+.btn { position: relative; overflow: hidden; }
+.btn::after {
+  content: ""; position: absolute; top: 0; left: -130%; width: 60%; height: 100%;
+  background: linear-gradient(100deg, transparent, rgba(255,255,255,0.38), transparent);
+  transform: skewX(-18deg); transition: left 0.45s ease; pointer-events: none;
+}
+.btn:hover:not(:disabled)::after { left: 150%; }
+.btn:hover:not(:disabled) { transform: translateY(-1px); }
+.btn:active:not(:disabled) { transform: translateY(1px) scale(0.98); }
+.btn:focus-visible, .btn-icon:focus-visible, .room-pill:focus-visible, .swap-pick:focus-visible, input:focus-visible {
+  outline: 2px solid #fff3c4; outline-offset: 2px;
+}
+.btn-primary:not(:disabled) { animation: btn-glow 2.6s ease-in-out infinite; }
+@keyframes btn-glow {
+  0%, 100% { box-shadow: 0 8px 24px rgba(70,224,122,0.32); }
+  50% { box-shadow: 0 8px 32px rgba(70,224,122,0.6), 0 0 0 3px rgba(70,224,122,0.14); }
+}
+.btn-icon { transition: background 0.15s, transform 0.08s, box-shadow 0.15s; }
+.btn-icon:active { transform: scale(0.94); }
+
+/* --- Bouton bascule des effets visuels --- */
+.fx-btn { font-size: 11px; font-weight: 800; letter-spacing: 0.5px; color: var(--muted); }
+.fx-btn.active {
+  color: #1a1030; background: linear-gradient(180deg, #fff3c4, #ffd45e);
+  border-color: transparent; box-shadow: 0 0 14px rgba(255,212,94,0.45);
+}
+
+/* --- Badges & HUD --- */
+.hud { position: relative; z-index: 2; box-shadow: 0 6px 24px rgba(0,0,0,0.35); }
+.role-badge.ghost { box-shadow: 0 0 18px rgba(255,212,94,0.38); }
+.role-badge.tracker { box-shadow: 0 0 18px rgba(47,174,91,0.32); }
+.timer { text-shadow: 0 0 14px rgba(176,108,255,0.35); }
+.timer.low { text-shadow: 0 0 14px rgba(255,93,115,0.65); }
+.player-list li.me { box-shadow: 0 0 12px rgba(70,224,122,0.25); }
+
+/* --- Overlays : apparition + pop de carte --- */
+.overlay { animation: overlay-fade 0.22s ease-out both; }
+@keyframes overlay-fade { from { opacity: 0; } to { opacity: 1; } }
+.overlay-card { animation: card-pop 0.32s cubic-bezier(.2,1.4,.4,1) both; }
+@keyframes card-pop {
+  from { opacity: 0; transform: translateY(14px) scale(0.92); }
+  to { opacity: 1; transform: none; }
+}
+
+/* --- Fin de partie : victoire / défaite --- */
+#overOverlay.win { background: radial-gradient(circle at 50% 45%, rgba(255,212,94,0.16), rgba(6,3,14,0.84) 62%); }
+#overOverlay.win .overlay-card {
+  border-color: rgba(255,212,94,0.7);
+  box-shadow: 0 0 0 1px rgba(255,212,94,0.25), 0 24px 70px rgba(0,0,0,0.65), 0 0 70px rgba(255,212,94,0.3);
+}
+#overOverlay.win .overlay-card h2 {
+  animation: win-pop 0.7s cubic-bezier(.2,1.6,.4,1) both;
+  text-shadow: 0 0 24px rgba(255,212,94,0.75);
+}
+@keyframes win-pop {
+  0% { transform: scale(0.65); opacity: 0; }
+  60% { transform: scale(1.1); opacity: 1; }
+  100% { transform: scale(1); }
+}
+#overOverlay.lose { background: radial-gradient(circle at 50% 45%, rgba(255,93,115,0.14), rgba(6,3,14,0.86) 62%); }
+#overOverlay.lose .overlay-card {
+  border-color: rgba(255,93,115,0.55);
+  box-shadow: 0 0 0 1px rgba(255,93,115,0.2), 0 24px 70px rgba(0,0,0,0.72), 0 0 50px rgba(255,93,115,0.18);
+}
+#overOverlay.lose .overlay-card h2 { color: #ff8a9a; text-shadow: 0 0 22px rgba(255,93,115,0.5); }
+
+/* --- Toast --- */
+.toast { animation: toast-in 0.22s ease-out; border-color: rgba(255,212,94,0.45); }
+@keyframes toast-in {
+  from { opacity: 0; transform: translate(-50%, 10px) scale(0.94); }
+  to { opacity: 1; transform: translate(-50%, 0) scale(1); }
+}
+
+/* --- Accessibilité : mouvement réduit --- */
+@media (prefers-reduced-motion: reduce) {
+  *, *::before, *::after {
+    animation-duration: 0.001ms !important;
+    animation-iteration-count: 1 !important;
+    transition-duration: 0.001ms !important;
+    scroll-behavior: auto !important;
+  }
+  .ghp-fill, .ghp-trail { transition: none !important; }
+  .overlay-card, #overOverlay.win .overlay-card h2 { animation: none !important; }
+  .contact-callout.on { animation: none !important; }
 }

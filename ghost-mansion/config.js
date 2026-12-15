@@ -4,7 +4,7 @@
 "use strict";
 
 /* ---------------- Constantes ---------------- */
-const WORLD_W = 960, WORLD_H = 600, WALL = 26;
+let WORLD_W = 1600, WORLD_H = 1000, WALL = 26;     // grands manoirs (défini par la carte active, cf. MAP_DEFS)
 const MOVE_SPEED = 200;
 const MATCH_TIME = 300;          // 5 minutes
 const GHOST_HP = 100;
@@ -13,13 +13,130 @@ const FLASH_RANGE = 250, CONE_HALF = 0.5;
 const REVIVE_RANGE = 90, REVIVE_TIME = 1.6;
 const BATTERY_MAX = 100, BATTERY_DRAIN = 20, BATTERY_RECHARGE = 14;
 const DASH_TIME = 0.25, DASH_CD = 2.0, DASH_MULT = 3.2;
-const VORTEX_CHARGE = 1.3, VORTEX_CD = 4.0, VORTEX_RADIUS = 190, VORTEX_MIN = 0.3;
+const VORTEX_CHARGE = 1.3, VORTEX_CD = 4.0, VORTEX_RADIUS = 125, VORTEX_MIN = 0.3; // portée du vortex réduite
 const SIDESTEP_TIME = 0.18, SIDESTEP_CD = 1.3, SIDESTEP_MULT = 2.6;
 const REVEAL_TIME = 0.7;         // le fantôme reste visible après avoir été éclairé
 const NETWORK_MS = 33;
 const MAX_TRACKERS = 4;
 const PROX_MAX = 700;
+const PLAYER_RADIUS = 14;        // rayon de collision des joueurs (obstacles + bords)
+const TRACKER_MAX_HP = 3;        // 3 coups de vortex pour assommer un Traqueur
 
+/* Éclairs de lumière : révèlent brièvement le fantôme, sans dégâts */
+const LIGHT_FLASH_MIN = 8, LIGHT_FLASH_MAX = 15, LIGHT_FLASH_REVEAL = 1.4, LIGHT_FLASH_FADE = 0.55;
+
+/* Batteries dorées */
+const GOLDEN_BATTERY_MAX = 3, GOLDEN_BATTERY_SPAWN_MIN = 6, GOLDEN_BATTERY_SPAWN_MAX = 11;
+const GOLDEN_BATTERY_BUFF = 8, GOLDEN_PICKUP_RADIUS = 30;
+
+/* Easter egg « Mega Cooking » */
+const MEGA_COOKING_BUFF = 12, MEGA_SPEED_MULT = 1.3, MEGA_PICKUP_RADIUS = 34;
+const MEGA_RESPAWN_MIN = 28, MEGA_RESPAWN_MAX = 42;
+
+/* ---------------- Obstacles du manoir (collisions AABB) ---------------- */
+let OBSTACLES = [
+  // Aile nord-ouest
+  { x: 100, y: 26, w: 260, h: 44, type: "shelf" },
+  { x: 26, y: 140, w: 44, h: 170, type: "shelf" },
+  { x: 270, y: 210, w: 170, h: 80, type: "table" },
+  { x: 450, y: 100, w: 58, h: 58, type: "crate" },
+  // Aile nord-est
+  { x: 1240, y: 26, w: 260, h: 44, type: "shelf" },
+  { x: 1530, y: 140, w: 44, h: 170, type: "shelf" },
+  { x: 1160, y: 210, w: 170, h: 80, type: "table" },
+  { x: 1092, y: 100, w: 58, h: 58, type: "crate" },
+  // Hall central : colonnes + statues
+  { x: 556, y: 318, w: 52, h: 52, type: "pillar" },
+  { x: 992, y: 318, w: 52, h: 52, type: "pillar" },
+  { x: 556, y: 630, w: 52, h: 52, type: "pillar" },
+  { x: 992, y: 630, w: 52, h: 52, type: "pillar" },
+  { x: 748, y: 40, w: 44, h: 44, type: "statue" },
+  { x: 748, y: 916, w: 44, h: 44, type: "statue" },
+  // Couloirs latéraux
+  { x: 26, y: 430, w: 44, h: 130, type: "shelf" },
+  { x: 170, y: 470, w: 190, h: 76, type: "table" },
+  { x: 1240, y: 470, w: 190, h: 76, type: "table" },
+  { x: 1530, y: 430, w: 44, h: 130, type: "shelf" },
+  // Aile sud-ouest
+  { x: 110, y: 600, w: 52, h: 52, type: "pillar" },
+  { x: 290, y: 610, w: 150, h: 76, type: "table" },
+  { x: 140, y: 770, w: 200, h: 64, type: "sofa" },
+  { x: 470, y: 700, w: 58, h: 58, type: "crate" },
+  { x: 170, y: 912, w: 180, h: 62, type: "fireplace" },
+  // Aile sud-est
+  { x: 1438, y: 600, w: 52, h: 52, type: "pillar" },
+  { x: 1160, y: 610, w: 150, h: 76, type: "table" },
+  { x: 1260, y: 770, w: 200, h: 64, type: "sofa" },
+  { x: 1072, y: 700, w: 58, h: 58, type: "crate" },
+  { x: 1250, y: 912, w: 180, h: 62, type: "fireplace" },
+];
+
+/* ============================================================
+   CARTES (data-driven) — pour ajouter une carte, ajouter une entrée dans MAP_DEFS :
+   {
+     id, name, w, h, wall,
+     obstacles: [{ x, y, w, h, type: "shelf"|"table"|"pillar"|"crate"|"sofa"|"fireplace"|"statue" }],
+     spawns: { ghost: {x,y}, trackers: [{x,y}...], ring: {rx, ry} (repli) },
+     decor: { rugs: [{x,y,w,h,fill,stroke}], torches: [{x,y}], beams: [{x1,x2,x3,x4}] },
+   }
+   puis appeler setActiveMap("id") avant de lancer la partie.
+   ============================================================ */
+const MAP_DEFS = {
+  manoir: {
+    id: "manoir", name: "Manoir Hanté", w: 1600, h: 1000, wall: 26,
+    obstacles: OBSTACLES,
+    spawns: {
+      ghost: { x: 800, y: 500 },
+      trackers: [{ x: 1130, y: 500 }, { x: 800, y: 740 }, { x: 470, y: 500 }, { x: 800, y: 260 }],
+      ring: { rx: 330, ry: 240 },
+    },
+    decor: {
+      rugs: [
+        { x: 610, y: 360, w: 380, h: 280, fill: "rgba(120,40,60,0.30)", stroke: "rgba(210,130,150,0.30)" },
+        { x: 230, y: 150, w: 270, h: 210, fill: "rgba(50,80,140,0.20)", stroke: "rgba(120,160,230,0.22)" },
+        { x: 1100, y: 150, w: 270, h: 210, fill: "rgba(50,80,140,0.20)", stroke: "rgba(120,160,230,0.22)" },
+        { x: 150, y: 690, w: 330, h: 190, fill: "rgba(90,50,130,0.22)", stroke: "rgba(180,130,230,0.22)" },
+        { x: 1120, y: 690, w: 330, h: 190, fill: "rgba(90,50,130,0.22)", stroke: "rgba(180,130,230,0.22)" },
+      ],
+      torches: [
+        { x: 430, y: 13 }, { x: 1170, y: 13 }, { x: 430, y: 987 }, { x: 1170, y: 987 },
+        { x: 13, y: 360 }, { x: 13, y: 680 }, { x: 1587, y: 360 }, { x: 1587, y: 680 },
+      ],
+      beams: [
+        { x1: 560, x2: 760, x3: 980, x4: 620 },
+        { x1: 1000, x2: 1140, x3: 1280, x4: 1060 },
+      ],
+    },
+  },
+};
+let ACTIVE_MAP = MAP_DEFS.manoir;
+function setActiveMap(id) {
+  const m = MAP_DEFS[id];
+  if (!m) return false;
+  ACTIVE_MAP = m;
+  WORLD_W = m.w; WORLD_H = m.h; WALL = m.wall;
+  OBSTACLES = m.obstacles || [];
+  return true;
+}
+function getGhostSpawn() {
+  const s = (ACTIVE_MAP.spawns && ACTIVE_MAP.spawns.ghost) || { x: WORLD_W / 2, y: WORLD_H / 2 };
+  return findFreeSpot(s.x, s.y, 22);
+}
+function getTrackerSpawn(i = 0, n = 1) {
+  const sp = ACTIVE_MAP.spawns || {};
+  if (Array.isArray(sp.trackers) && sp.trackers.length) {
+    const base = sp.trackers[((i % sp.trackers.length) + sp.trackers.length) % sp.trackers.length];
+    return findFreeSpot(base.x, base.y, 22);
+  }
+  const g = (sp.ghost) || { x: WORLD_W / 2, y: WORLD_H / 2 };
+  const rx = (sp.ring && sp.ring.rx) || 330, ry = (sp.ring && sp.ring.ry) || 240;
+  const ang = (i / Math.max(1, n)) * Math.PI * 2;
+  return findFreeSpot(
+    clamp(g.x + Math.cos(ang) * rx, WALL + 40, WORLD_W - WALL - 40),
+    clamp(g.y + Math.sin(ang) * ry, WALL + 40, WORLD_H - WALL - 40), 22);
+}
+
+/* ---------------- Personnages ---------------- */
 const CHAR_ORDER = ["luigi", "mario", "waluigi", "wario"];
 const CHARACTERS = {
   luigi:   { color: "#2fae5b", label: "Luigi" },
@@ -34,15 +151,34 @@ let phase = "menu";              // 'menu' | 'room' | 'playing' | 'over'
 let peer = null, isHost = false, hostId = null, myId = null, myName = "Joueur", conn = null;
 const conns = {};                // host : peerId -> DataConnection
 const players = {};              // id -> joueur
-let ghostId = null;              // id du joueur Fantôme (hôte)
+let ghostId = null;              // id du joueur Fantôme (hôte ou invité après échange de rôle)
 let ghostName = "";
 let ghostHealth = GHOST_HP, ghostMaxHealth = GHOST_HP;
 let timeLeft = MATCH_TIME;
 let revealedT = 0;
 // état du fantôme vu par les Traqueurs (reçu via le réseau)
-let ghostVisible = false, ghostX = 0, ghostY = 0, ghostDashing = false, ghostCharging = false;
+let ghostVisible = false, ghostX = 0, ghostY = 0, ghostDashing = false, ghostCharging = false, ghostMega = false;
 let ghostRX = 0, ghostRY = 0, ghostWob = 0;
 let winnerKind = null, overReason = "";
+
+// Éclairs de lumière (révélation sans dégâts)
+let lightFlashCd = 0;            // hôte : temps avant le prochain éclair
+let lightFlashReveal = 0;        // hôte : fenêtre de révélation en cours
+let flashScreenT = 0;            // client : intensité visuelle de l'éclair (1 → 0)
+let flashBeaconT = 0;            // client : durée du faisceau révélant le fantôme
+
+// Objets au sol
+const goldenBatteries = [];      // {id, x, y}
+let goldenNextId = 1, goldenSpawnCd = 0;
+let megaItem = null;             // {x, y} ou null
+let megaRespawnCd = 0;
+
+// Synchronisation des téléportations (début de manche, échange de rôle)
+let posEpoch = 0, worldEpoch = -1;
+
+// Échange de rôle (UI)
+let pendingSwapOffer = null;     // {fromId, fromName}
+let swapPanelOpen = false;
 
 const vortexRings = [];          // {x,y,r,maxR,life}
 const popups = [];               // {x,y,text,life,color}
@@ -61,7 +197,7 @@ const nameInput = $("nameInput"), codeInput = $("codeInput");
 const createBtn = $("createBtn"), joinBtn = $("joinBtn");
 const lobbyStatus = $("lobbyStatus");
 const roleBadge = $("roleBadge"), timerVal = $("timerVal");
-const ghostHpWrap = $("ghostHpWrap"), ghpFill = $("ghpFill"), ghpVal = $("ghpVal");
+const ghostHpWrap = $("ghostHpWrap"), ghpFill = $("ghpFill"), ghpVal = $("ghpVal"), ghpLabel = $("ghpLabel");
 const trackersWrap = $("trackersWrap"), trackersVal = $("trackersVal");
 const roomCodeVal = $("roomCodeVal"), muteBtn = $("muteBtn"), leaveBtn = $("leaveBtn");
 const proximityWrap = $("proximityWrap"), proxFill = $("proxFill"), chargeWarn = $("chargeWarn");
@@ -70,11 +206,16 @@ const waitOverlay = $("waitOverlay"), waitTitle = $("waitTitle"), waitMsg = $("w
 const overOverlay = $("overOverlay"), overTitle = $("overTitle"), overMsg = $("overMsg"),
       rematchBtn = $("rematchBtn"), menuBtn = $("menuBtn");
 const playerList = $("playerList");
-const batteryWrap = $("batteryWrap"), batteryFill = $("batteryFill");
+const batteryWrap = $("batteryWrap"), batteryFill = $("batteryFill"), batteryLabel = $("batteryLabel");
 const vortexWrap = $("vortexWrap"), vortexFill = $("vortexFill");
 const dashWrap = $("dashWrap"), dashFill = $("dashFill");
+const megaWrap = $("megaWrap"), megaFill = $("megaFill"), megaTime = $("megaTime");
 const controlsBody = $("controlsBody");
 const toast = $("toast");
+const swapBtn = $("swapBtn"), swapOverlay = $("swapOverlay"), swapMsg = $("swapMsg"),
+      swapList = $("swapList"), swapCloseBtn = $("swapCloseBtn");
+const swapOfferOverlay = $("swapOfferOverlay"), swapOfferMsg = $("swapOfferMsg"),
+      swapAcceptBtn = $("swapAcceptBtn"), swapDeclineBtn = $("swapDeclineBtn");
 
 /* ---------------- Utilitaires ---------------- */
 const rand = (a, b) => a + Math.random() * (b - a);
@@ -111,30 +252,121 @@ function showToast(msg) {
   toastTimer = setTimeout(() => { toast.style.opacity = "0"; }, 1700);
 }
 
-/* ---------------- Audio (WebAudio, léger) ---------------- */
-let AC = null;
+/* ---------------- Collisions (obstacles + bords) ---------------- */
+function isFreeSpot(x, y, radius = 22) {
+  if (x < WALL + radius || x > WORLD_W - WALL - radius || y < WALL + radius || y > WORLD_H - WALL - radius) return false;
+  for (const o of OBSTACLES) {
+    const cx = clamp(x, o.x, o.x + o.w);
+    const cy = clamp(y, o.y, o.y + o.h);
+    const dx = x - cx, dy = y - cy;
+    if (dx * dx + dy * dy < radius * radius) return false;
+  }
+  return true;
+}
+/* Pousse un cercle (pos.x, pos.y, rayon) hors des obstacles et des murs */
+function resolveObstacles(pos, radius = PLAYER_RADIUS) {
+  pos.x = clamp(pos.x, WALL + radius, WORLD_W - WALL - radius);
+  pos.y = clamp(pos.y, WALL + radius, WORLD_H - WALL - radius);
+  for (let iter = 0; iter < 3; iter++) {
+    let hit = false;
+    for (const o of OBSTACLES) {
+      const cx = clamp(pos.x, o.x, o.x + o.w);
+      const cy = clamp(pos.y, o.y, o.y + o.h);
+      let dx = pos.x - cx, dy = pos.y - cy;
+      const d2 = dx * dx + dy * dy;
+      if (d2 >= radius * radius) continue;
+      hit = true;
+      if (d2 > 0.0001) {
+        const d = Math.sqrt(d2);
+        const push = radius - d;
+        pos.x += (dx / d) * push;
+        pos.y += (dy / d) * push;
+      } else {
+        // centre à l'intérieur du rectangle : sortir par le côté le plus proche
+        const left = pos.x - o.x, right = o.x + o.w - pos.x;
+        const top = pos.y - o.y, bottom = o.y + o.h - pos.y;
+        const m = Math.min(left, right, top, bottom);
+        if (m === left) pos.x = o.x - radius;
+        else if (m === right) pos.x = o.x + o.w + radius;
+        else if (m === top) pos.y = o.y - radius;
+        else pos.y = o.y + o.h + radius;
+      }
+    }
+    if (!hit) break;
+  }
+  pos.x = clamp(pos.x, WALL + radius, WORLD_W - WALL - radius);
+  pos.y = clamp(pos.y, WALL + radius, WORLD_H - WALL - radius);
+  return pos;
+}
+/* Cherche le point libre le plus proche autour de (x, y) */
+function findFreeSpot(x, y, radius = 22) {
+  if (isFreeSpot(x, y, radius)) return { x, y };
+  for (let r = 24; r <= 720; r += 24) {
+    for (let a = 0; a < Math.PI * 2; a += Math.PI / 8) {
+      const nx = clamp(x + Math.cos(a) * r, WALL + radius, WORLD_W - WALL - radius);
+      const ny = clamp(y + Math.sin(a) * r, WALL + radius, WORLD_H - WALL - radius);
+      if (isFreeSpot(nx, ny, radius)) return { x: nx, y: ny };
+    }
+  }
+  return { x: WORLD_W / 2, y: WORLD_H / 2 };
+}
+/* Point libre aléatoire, loin des joueurs (et filtre optionnel) */
+function findRandomFreeSpot(minPlayerDist = 140, extraCheck = null) {
+  for (let i = 0; i < 300; i++) {
+    const x = rand(WALL + 50, WORLD_W - WALL - 50);
+    const y = rand(WALL + 50, WORLD_H - WALL - 50);
+    if (!isFreeSpot(x, y, 26)) continue;
+    if (extraCheck && !extraCheck(x, y)) continue;
+    let ok = true;
+    for (const id in players) {
+      const p = players[id];
+      if (p.role !== "ghost" && p.role !== "tracker") continue;
+      if (dist(x, y, p.x, p.y) < minPlayerDist) { ok = false; break; }
+    }
+    if (ok) return { x, y };
+  }
+  return null;
+}
+/* Intensité du battement de cœur (très atténuée avec la distance) */
+function proxIntensity(d) {
+  const dd = (d == null || !isFinite(d)) ? PROX_MAX : d;
+  return Math.pow(1 - clamp(dd / PROX_MAX, 0, 1), 2.6);
+}
+/* Remet à zéro les capacités propres au Fantôme */
+function resetGhostState(gp) {
+  gp.dashT = 0; gp.dashCd = 0; gp.dashDir = 0;
+  gp.charging = false; gp.charge = 0; gp.vortexCd = 0;
+  gp.megaT = 0;
+}
+
+/* ---------------- Audio — délègue à audio.js (window.GMAudio) ---------------- */
+// Toute la synthèse (musique adaptative + SFX) vit dans audio.js.
+// Les wrappers ci-dessous conservent les noms globaux historiques (sfx*) et
+// tolerent l'absence de GMAudio (aucune erreur, silence).
+function playSfx(name, opts) {
+  if (typeof GMAudio !== "undefined" && GMAudio) { try { GMAudio.playSfx(name, opts); } catch (e) {} }
+}
 function audio() {
-  if (!AC) { try { AC = new (window.AudioContext || window.webkitAudioContext)(); } catch (e) { AC = null; } }
-  if (AC && AC.state === "suspended") AC.resume();
-  return AC;
+  if (typeof GMAudio !== "undefined" && GMAudio) { try { GMAudio.unlock(); return GMAudio.ctx(); } catch (e) { return null; } }
+  return null;
 }
 function beep(freq, dur, type = "sine", gain = 0.12, slideTo = null) {
   if (muted) return;
-  const ac = audio(); if (!ac) return;
-  try {
-    const o = ac.createOscillator(), g = ac.createGain();
-    o.type = type; o.frequency.value = freq;
-    if (slideTo) o.frequency.exponentialRampToValueAtTime(slideTo, ac.currentTime + dur);
-    g.gain.value = gain;
-    g.gain.exponentialRampToValueAtTime(0.0001, ac.currentTime + dur);
-    o.connect(g); g.connect(ac.destination);
-    o.start(); o.stop(ac.currentTime + dur);
-  } catch (e) {}
+  if (typeof GMAudio !== "undefined" && GMAudio) { try { GMAudio.playTone(freq, dur, type, gain, slideTo); } catch (e) {} }
 }
-const sfxJoin = () => beep(440, 0.12, "sine", 0.1, 660);
-const sfxDash = () => beep(300, 0.1, "square", 0.07, 520);
-const sfxVortex = () => { beep(700, 0.35, "sawtooth", 0.12, 120); beep(200, 0.4, "triangle", 0.08, 60); };
-const sfxFaint = () => beep(400, 0.3, "sawtooth", 0.1, 90);
-const sfxRevive = () => beep(300, 0.25, "sine", 0.1, 700);
-const sfxWin = () => { beep(520, 0.15, "triangle", 0.12, 780); setTimeout(() => beep(780, 0.25, "triangle", 0.12, 1040), 140); };
-const sfxLose = () => { beep(300, 0.2, "sawtooth", 0.1, 150); setTimeout(() => beep(150, 0.3, "sawtooth", 0.1, 70), 160); };
+const sfxJoin = () => playSfx("join");
+const sfxDash = () => playSfx("dash");
+const sfxVortex = () => playSfx("vortexRelease");
+const sfxFaint = () => playSfx("trackerDown");
+const sfxRevive = () => playSfx("revive");
+const sfxWin = () => playSfx("win");
+const sfxLose = () => playSfx("lose");
+const sfxHit = () => playSfx("beamHit");
+const sfxFlash = () => playSfx("lightFlash");
+const sfxGolden = () => playSfx("goldenBattery");
+const sfxGoldenSpawn = () => playSfx("goldenSpawn");
+const sfxMega = () => playSfx("megaCooking");
+const sfxMegaSpawn = () => playSfx("megaSpawn");
+const sfxSwap = () => playSfx("roleSwap");
+const sfxCharge = () => playSfx("vortexCharge");
+const sfxReady = () => playSfx("ready");

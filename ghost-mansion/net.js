@@ -21,7 +21,7 @@ function onPeerError(err) {
   resetLobbyButtons();
 }
 
-/* ----- Hôte (le Fantôme) ----- */
+/* ----- Hôte (le Fantôme au départ — peut échanger son rôle ensuite) ----- */
 let createAttempts = 0;
 function createRoom() {
   if (typeof Peer === "undefined") { setStatus("PeerJS n'a pas pu charger (vérifie ta connexion).", "error"); return; }
@@ -53,7 +53,7 @@ function hostAttachConn(c) {
   c.on("data", (d) => handleGuestData(c, d));
   c.on("close", () => {
     delete conns[c.peer];
-    if (players[c.peer]) { broadcastToAll({ type: "leave", id: c.peer }); delete players[c.peer]; }
+    if (players[c.peer]) handleGuestLeave(c.peer);
   });
   c.on("error", () => {});
 }
@@ -62,30 +62,100 @@ function broadcastToAll(msg) {
   for (const id in conns) { try { conns[id].send(msg); } catch (e) {} }
 }
 
+/* Un invité quitte la partie (déconnexion). S'il était le Fantôme, l'hôte reprend le rôle. */
+function handleGuestLeave(id) {
+  const wasGhost = id === ghostId;
+  delete players[id];
+  broadcastToAll({ type: "leave", id });
+  if (pendingSwapOffer && pendingSwapOffer.fromId === id) { pendingSwapOffer = null; updateSwapOfferUI(); }
+  if (wasGhost && players[myId] && players[myId].role !== "ghost") {
+    const hostP = players[myId];
+    hostP.role = "ghost"; hostP.character = null; hostP.color = GHOST_COLOR;
+    hostP.shining = false; hostP.fainted = false; hostP.goldT = 0;
+    resetGhostState(hostP);
+    const gs = getGhostSpawn();
+    hostP.x = gs.x; hostP.y = gs.y; hostP.rx = gs.x; hostP.ry = gs.y;
+    ghostId = myId; ghostName = hostP.name;
+    revealedT = 0; lightFlashReveal = 0; flashBeaconT = 0; ghostCharging = false; ghostMega = false;
+    for (const p of Object.values(players)) {
+      if (p.role === "tracker") p.ghostDist = dist(p.x, p.y, hostP.x, hostP.y);
+    }
+    posEpoch++;
+    broadcastToAll(rolesSnapshot());
+    broadcastToAll({ type: "world", ...worldSnapshot() });
+    showToast("Le fantôme a quitté la partie — tu prends le rôle du Fantôme Or !");
+  }
+}
+
 function handleGuestData(c, d) {
   if (!d || typeof d !== "object") return;
+  const p = players[c.peer];
   if (d.type === "hello") {
-    const trackers = Object.values(players).filter((p) => p.role === "tracker");
+    const trackers = Object.values(players).filter((x) => x.role === "tracker");
     if (trackers.length >= MAX_TRACKERS) { c.send({ type: "full" }); return; }
-    const character = CHAR_ORDER[trackers.length];
+    const used = new Set(trackers.map((x) => x.character));
+    const character = CHAR_ORDER.find((ch) => !used.has(ch)) || CHAR_ORDER[0];
     const n = (d.name || "Invité").toString().slice(0, 14);
-    const x = rand(WALL + 60, WORLD_W - WALL - 60), y = rand(WALL + 60, WORLD_H - WALL - 60);
-    players[c.peer] = makeTracker(c.peer, n, character, x, y);
-    c.send({ type: "welcome", youId: c.peer, role: "tracker", character, phase, ghostName });
+    const sp = findRandomFreeSpot(140) || getTrackerSpawn(trackers.length, trackers.length + 1);
+    players[c.peer] = makeTracker(c.peer, n, character, sp.x, sp.y);
+    c.send({ type: "welcome", youId: c.peer, role: "tracker", character, phase, ghostName, ghostId });
     c.send({ type: "world", ...worldSnapshot() });
     sfxJoin();
   } else if (d.type === "input") {
-    const p = players[c.peer];
-    if (p && p.role === "tracker") {
-      if (!p.fainted) { p.x = d.x; p.y = d.y; p.aim = d.aim; }
+    if (!p || phase !== "playing") return;
+    const nx = Number(d.x), ny = Number(d.y);
+    if (p.role === "tracker") {
+      if (!p.fainted && Number.isFinite(nx) && Number.isFinite(ny)) {
+        const pos = { x: nx, y: ny };
+        resolveObstacles(pos, PLAYER_RADIUS);
+        p.x = pos.x; p.y = pos.y;
+        if (Number.isFinite(Number(d.aim))) p.aim = Number(d.aim);
+      }
       p.shining = !!d.shine;
+    } else if (p.role === "ghost") {
+      // Un invité devenu Fantôme envoie sa position, son dash et sa charge de vortex
+      if (Number.isFinite(nx) && Number.isFinite(ny)) {
+        const pos = { x: nx, y: ny };
+        resolveObstacles(pos, PLAYER_RADIUS);
+        p.x = pos.x; p.y = pos.y;
+        if (Number.isFinite(Number(d.aim))) p.aim = Number(d.aim);
+      }
+      p.dashT = Math.max(0, Number(d.dashT) || 0);
+      p.dashDir = Number(d.dashDir) || 0;
+      p.charging = !!d.charging;
+      p.charge = clamp(Number(d.charge) || 0, 0, 1);
+      p.megaT = Math.max(0, Number(d.megaT) || 0);
+    }
+  } else if (d.type === "vortexFire") {
+    if (p && p.role === "ghost" && phase === "playing") fireVortex(p);
+  } else if (d.type === "swapRequest") {
+    const tgt = players[d.targetId];
+    if (p && tgt && p !== tgt && p.role !== tgt.role) {
+      if (tgt.id === myId) {
+        pendingSwapOffer = { fromId: p.id, fromName: p.name };
+        updateSwapOfferUI();
+        beep(660, 0.12, "sine", 0.08, 880);
+      } else if (conns[tgt.id]) {
+        try { conns[tgt.id].send({ type: "swapOffer", fromId: p.id, fromName: p.name }); } catch (e) {}
+      }
+    }
+  } else if (d.type === "swapRespond") {
+    const req = players[d.fromId], responder = p;
+    if (req && responder && req !== responder && req.role !== responder.role) {
+      if (d.accept) {
+        performRoleSwap(req.id, responder.id);
+      } else if (req.id === myId) {
+        showToast("❌ " + responder.name + " a refusé l'échange de rôle.");
+      } else if (conns[req.id]) {
+        try { conns[req.id].send({ type: "swapResult", accept: false, byName: responder.name }); } catch (e) {}
+      }
     }
   } else if (d.type === "rematchRequest") {
     if (isHost && phase === "over") startMatch();
   }
 }
 
-/* ----- Invité (les Traqueurs) ----- */
+/* ----- Invité (Traqueur au départ, peut devenir Fantôme par échange) ----- */
 function joinRoom() {
   if (typeof Peer === "undefined") { setStatus("PeerJS n'a pas pu charger (vérifie ta connexion).", "error"); return; }
   myName = (nameInput.value.trim() || "Invité").slice(0, 14);
@@ -112,6 +182,7 @@ function handleHostData(d) {
     myId = d.youId;
     addSelfPlayer(d.role, d.character);
     ghostName = d.ghostName || "";
+    if (d.ghostId) ghostId = d.ghostId;
     phase = d.phase || "room";
     enterGame(hostId);
   } else if (d.type === "full") {
@@ -119,16 +190,33 @@ function handleHostData(d) {
     backToLobby();
   } else if (d.type === "world") {
     applyWorld(d);
+  } else if (d.type === "roles") {
+    applyRoles(d);
   } else if (d.type === "vortex") {
     onVortexEvent(d);
   } else if (d.type === "faint") {
     onFaintEvent(d);
   } else if (d.type === "revive") {
     onReviveEvent(d);
+  } else if (d.type === "hit") {
+    onHitEvent(d);
+  } else if (d.type === "lightning") {
+    onLightFlashEvent();
+  } else if (d.type === "golden") {
+    if (d.kind === "pickup") onGoldenPickupEvent(d); else onGoldenSpawnEvent(d);
+  } else if (d.type === "mega") {
+    if (d.kind === "pickup") onMegaPickupEvent(d); else onMegaSpawnEvent(d);
+  } else if (d.type === "swapOffer") {
+    pendingSwapOffer = { fromId: d.fromId, fromName: d.fromName };
+    updateSwapOfferUI();
+    beep(660, 0.12, "sine", 0.08, 880);
+  } else if (d.type === "swapResult") {
+    showToast(d.accept ? "🔄 Échange accepté !" : "❌ " + (d.byName || "L'autre joueur") + " a refusé l'échange de rôle.");
   } else if (d.type === "gameover") {
     onGameOver(d.winner, d.reason);
   } else if (d.type === "leave") {
     delete players[d.id];
+    if (pendingSwapOffer && pendingSwapOffer.fromId === d.id) { pendingSwapOffer = null; updateSwapOfferUI(); }
   }
 }
 
@@ -140,18 +228,21 @@ function makeTracker(id, name, character, x, y) {
     battery: BATTERY_MAX, fainted: false, reviveProgress: 0,
     sidestepT: 0, sidestepCd: 0, sidestepDir: 0,
     ghostDist: 9999, isSelf: false,
+    hp: TRACKER_MAX_HP, goldT: 0, megaT: 0,
   };
 }
 
 function addSelfPlayer(role, character) {
   const color = role === "ghost" ? GHOST_COLOR : (CHARACTERS[character] ? CHARACTERS[character].color : "#46e07a");
+  const sp = role === "ghost" ? getGhostSpawn() : findFreeSpot(WORLD_W / 2, WORLD_H / 2, 22);
   players[myId] = {
     id: myId, name: myName, role, character: character || null, color,
-    x: WORLD_W / 2, y: WORLD_H / 2, rx: WORLD_W / 2, ry: WORLD_H / 2,
+    x: sp.x, y: sp.y, rx: sp.x, ry: sp.y,
     aim: 0, shining: false,
     battery: BATTERY_MAX, fainted: false, reviveProgress: 0,
     sidestepT: 0, sidestepCd: 0, sidestepDir: 0, ghostDist: 9999,
     dashT: 0, dashCd: 0, dashDir: 0, charging: false, charge: 0, vortexCd: 0,
+    hp: TRACKER_MAX_HP, goldT: 0, megaT: 0,
     isSelf: true,
   };
 }
@@ -179,5 +270,12 @@ function backToLobby() {
   for (const k in conns) delete conns[k];
   for (const k in players) delete players[k];
   vortexRings.length = 0; popups.length = 0;
+  goldenBatteries.length = 0; goldenNextId = 1; goldenSpawnCd = 0;
+  megaItem = null; megaRespawnCd = 0;
+  lightFlashCd = 0; lightFlashReveal = 0; flashScreenT = 0; flashBeaconT = 0;
+  ghostVisible = false; ghostCharging = false; ghostMega = false;
+  posEpoch = 0; worldEpoch = -1;
+  closeSwapUI();
+  ghostName = "";
   phase = "menu"; ghostId = null;
 }
