@@ -731,6 +731,18 @@ function drawTracker(p) {
   ctx.font = "600 12px Nunito, sans-serif";
   ctx.textAlign = "center";
   ctx.fillText(p.name + (p.isSelf ? " (toi)" : ""), x, y - 26);
+  // cœurs restants au-dessus du joueur (▼ = vie perdue)
+  const maxHp = TRACKER_MAX_HP || 3;
+  const hpNow = clamp(p.hp == null ? maxHp : p.hp, 0, maxHp);
+  ctx.font = "700 13px Nunito, sans-serif";
+  ctx.textBaseline = "middle";
+  const heartsStep = 11;
+  const heartsStart = x - ((maxHp - 1) * heartsStep) / 2;
+  for (let i = 0; i < maxHp; i++) {
+    ctx.fillStyle = i < hpNow ? "#ff5d73" : "rgba(10,6,20,0.55)";
+    ctx.fillText("♥", heartsStart + i * heartsStep, y - 42);
+  }
+  ctx.textBaseline = "alphabetic";
   // assommé : étoiles + barre de réveil
   if (p.fainted) {
     ctx.fillStyle = "#ffd45e";
