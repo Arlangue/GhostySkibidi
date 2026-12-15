@@ -333,8 +333,8 @@ function updateHUD() {
 
   if (!isGhost) {
     const goldOn = (me.goldT || 0) > 0;
-    batteryFill.style.width = clamp(me.battery, 0, 100) + "%";
-    batteryFill.classList.toggle("low", me.battery < 30 && !goldOn);
+    batteryFill.style.width = (clamp(me.battery / BATTERY_MAX, 0, 1) * 100) + "%";
+    batteryFill.classList.toggle("low", me.battery < BATTERY_MAX * 0.3 && !goldOn);
     batteryFill.classList.toggle("gold", goldOn);
     batteryLabel.textContent = goldOn ? "✨ Batterie dorée — " + Math.ceil(me.goldT) + " s" : "🔋 Batterie lampe";
     const prox = proxIntensity(me.ghostDist);

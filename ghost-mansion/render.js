@@ -1175,7 +1175,7 @@ function fxUpdateHud(dt) {
     if (fxState.hpShakeT <= 0 && ghostHpWrap) ghostHpWrap.classList.remove("hit-shake");
   }
   if (ghostHpWrap) ghostHpWrap.classList.toggle("low-hp", !!(playing && me && me.role !== "ghost" && ratio > 0 && ratio <= 0.3));
-  if (batteryWrap) batteryWrap.classList.toggle("low", !!(playing && me && me.role === "tracker" && me.battery < 30));
+  if (batteryWrap) batteryWrap.classList.toggle("low", !!(playing && me && me.role === "tracker" && me.battery < BATTERY_MAX * 0.3));
 
   const showContact = !!(playing && me && me.role === "tracker" && fxState.hitHeat > 0.2);
   if (showContact !== fxState.contactOn) {
@@ -1465,7 +1465,7 @@ function fxDrawBeams() {
     if (p.role !== "tracker" || !p.shining || p.fainted || p.battery <= 0) continue;
     const x = p.rx, y = p.ry;
     let f = 0.86 + 0.08 * Math.sin(t * 29 + x * 0.11) + 0.06 * Math.sin(t * 47 + y * 0.09);
-    if (p.battery < 25) f *= 0.72 + 0.28 * (0.5 + 0.5 * Math.sin(t * 8.5 + y * 0.05));
+    if (p.battery < BATTERY_MAX * 0.25) f *= 0.72 + 0.28 * (0.5 + 0.5 * Math.sin(t * 8.5 + y * 0.05));
     const range = FLASH_RANGE * (0.94 + 0.06 * f);
     ctx.save();
     ctx.globalCompositeOperation = "lighter";

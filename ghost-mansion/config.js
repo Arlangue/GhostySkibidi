@@ -12,7 +12,7 @@ const GHOST_HP_PER_TRACKER = 50; // vie supplémentaire par Traqueur au-delà du
 const TRACKER_DPS = 14;          // dégâts/seconde quand la lumière touche
 const FLASH_RANGE = 250, CONE_HALF = 0.5;
 const REVIVE_RANGE = 90, REVIVE_TIME = 1.6;
-const BATTERY_MAX = 100, BATTERY_DRAIN = 20, BATTERY_RECHARGE = 14;
+const BATTERY_MAX = 70, BATTERY_DRAIN = 20, BATTERY_RECHARGE = 14; // batterie réduite : ~3,5 s de lampe à plein
 const DASH_TIME = 0.25, DASH_CD = 2.0, DASH_MULT = 3.2;
 const VORTEX_CHARGE = 1.3, VORTEX_CD = 4.0, VORTEX_RADIUS = 125, VORTEX_MIN = 0.3; // portée du vortex réduite
 const SIDESTEP_TIME = 0.18, SIDESTEP_CD = 1.3, SIDESTEP_MULT = 2.6;
