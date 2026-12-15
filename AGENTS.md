@@ -15,7 +15,6 @@ Guide for AI agents and developers working in this repository.
 ```
 .
 ├── .gitignore              # node_modules, logs, temp, env, IDE junk
-├── ghost-mansion.zip       # legacy snapshot archive (do not edit)
 ├── ghost-mansion/          # the actual game (served as web root)
 │   ├── index.html          # UI markup (lobby, HUD, overlays) + script load order
 │   ├── style.css           # all layout/styling (lobby, HUD, overlays, meters)
@@ -24,8 +23,7 @@ Guide for AI agents and developers working in this repository.
 │   ├── sim.js              # host-authoritative simulation, events, snapshots, match start/end
 │   ├── render.js           # canvas drawing, resize/DPR scaling, interpolation, effects
 │   ├── input.js            # input bindings, local player movement, game loop, HUD, overlays, init()
-│   ├── serve.js            # tiny static HTTP server for local testing (Node core only)
-│   └── game.js             # unused stub (legacy; replaced by the files above, not loaded)
+│   └── serve.js            # tiny static HTTP server for local testing (Node core only)
 └── AGENTS.md
 ```
 
@@ -41,7 +39,7 @@ Guide for AI agents and developers working in this repository.
 - **`input.js`**: `bindInput` (keyboard by `e.code` so WASD works on QWERTY and AZERTY; mouse; touch), `updateGhost`/`updateTracker`, `sendInput`, `loop(now)` (`requestAnimationFrame`; host simulates + broadcasts `world` every `NETWORK_MS`, guests send `input`), `updateHUD`, player list, overlays, controls hint, `init()`.
 - **`serve.js`**: Node static file server, no dependencies.
 
-> Some features are actively in progress and files may change: role swap, larger map with obstacles/decor, multiple data-driven maps, golden batteries, light flashes, ghost HP tuning, Mega Cooking pickup, songs/audio, deploy script. Re-read files before editing and treat the description above as the stable baseline, not an exhaustive spec.
+> Some features are actively in progress and files may change: role swap, larger map with obstacles/decor, multiple data-driven maps, golden batteries, light flashes, ghost HP tuning, Mega Cooking pickup, songs/audio. Re-read files before editing and treat the description above as the stable baseline, not an exhaustive spec.
 
 ## Running locally
 
@@ -67,7 +65,7 @@ node serve.js 9000       # optional custom port
 - **Host-authoritative networking**: the host owns the truth. Guests apply snapshots/events; don't move authoritative logic into guest code. New player actions should go through network messages handled by the host.
 - **Canvas coordinates**: world space is `WORLD_W × WORLD_H`; mouse positions are converted with `offX/offY/scale`. Rendering uses interpolated `rx/ry`; simulation uses `x/y`.
 - **Re-read files before every edit** when other workers may be editing the same repo; do not overwrite concurrent changes.
-- **Scope discipline**: do not edit unrelated files; do not modify `ghost-mansion.zip`; keep `game.js` stub untouched unless explicitly removing it.
+- **Scope discipline**: do not edit unrelated files.
 - **Formatting**: `core.autocrlf=true` on this machine; let git normalize line endings.
 
 ## Git workflow
@@ -76,13 +74,12 @@ node serve.js 9000       # optional custom port
 - Commit messages: short imperative/descriptive summaries, e.g.
   - `feat: add data-driven map definitions`
   - `fix: clear stale close timer when guest leaves`
-  - `chore: add deploy script for NasNas`
 - **Parallel isolation:** for concurrent work use worktrees from the repo root:
   ```powershell
   git worktree add ..\jeuw-wt-<task> -b <branch>
   ```
   Work in the worktree, commit, then merge/clean up (`git worktree remove`).
-- **Deployment:** target is `\\NasNas\web\ghost-mansion` via a deploy script at repo root (`deploy-nas.ps1` if present; check root before deploying). Only push validated snapshots (syntax-checked, manually/headlessly tested) — never deploy mid-edit or unverified work.
+- **Deployment:** automatic via GitHub Pages (`.github/workflows/pages.yml`) on push to `main`. Only push validated snapshots (syntax-checked, manually/headlessly tested) — never push mid-edit or unverified work.
 
 ## Known issues / audit notes
 

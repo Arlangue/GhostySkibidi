@@ -69,8 +69,6 @@ node --check ghost-mansion/input.js
 .
 ├── README.md
 ├── AGENTS.md                 # guide for AI agents / contributors
-├── DEPLOY-NAS.md             # NAS deployment notes
-├── deploy-nas.ps1 / .cmd     # publish committed snapshot to the NAS
 ├── .github/workflows/pages.yml  # GitHub Pages deployment
 ├── ghost-mansion/            # the game (served as web root)
 │   ├── index.html            # UI markup (lobby, HUD, overlays) + script order
@@ -81,9 +79,7 @@ node --check ghost-mansion/input.js
 │   ├── sim.js                # host-authoritative simulation, events, snapshots, role swap
 │   ├── render.js             # Canvas rendering, DPR scaling, interpolation, FX/juice
 │   ├── input.js              # input bindings, local movement, game loop, HUD, overlays
-│   ├── serve.js              # zero-dependency static HTTP server for local testing
-│   └── game.js               # legacy stub (unused, not loaded)
-└── ghost-mansion.zip         # legacy snapshot archive (unused)
+│   └── serve.js              # zero-dependency static HTTP server for local testing
 ```
 
 ### Architecture in one minute
@@ -106,6 +102,3 @@ node --check ghost-mansion/input.js
 ## Deployment
 
 - **GitHub Pages (automatic):** every push to `main` (or manual `workflow_dispatch`) runs `.github/workflows/pages.yml`, which uploads `ghost-mansion/` as the Pages artifact and deploys it. Live at https://arlangue.github.io/GhostySkibidi/.
-- **NAS (manual):** after validating and committing on `main`, run
-  `powershell -NoProfile -ExecutionPolicy Bypass -File deploy-nas.ps1`
-  to sync the committed snapshot of `ghost-mansion/` to `\\NasNas\web\ghost-mansion`. See [DEPLOY-NAS.md](DEPLOY-NAS.md).
