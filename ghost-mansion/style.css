@@ -552,6 +552,18 @@ input[type="text"]:focus { border-color: var(--accent); box-shadow: 0 0 0 3px rg
 .overlay-card #waitMapField { justify-content: center; margin: 0 0 14px; }
 .overlay-card #waitMapField select { flex: 0 1 190px; }
 
+/* --- Numéro de version discret en bas à droite --- */
+.version-tag {
+  position: fixed; right: 10px; bottom: 8px; z-index: 20;
+  padding: 2px 8px; border-radius: 999px;
+  font-size: 11px; font-weight: 700; letter-spacing: 0.04em;
+  color: rgba(255, 240, 205, 0.55);
+  background: rgba(10, 6, 22, 0.45);
+  border: 1px solid rgba(255, 212, 94, 0.18);
+  pointer-events: none; user-select: none;
+  font-family: Nunito, sans-serif;
+}
+
 @media (max-width: 760px) {
   .lobby-options { gap: 8px; padding: 8px 10px; }
   .map-field { flex-basis: 100%; }
