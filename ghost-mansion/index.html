@@ -1,0 +1,162 @@
+<!DOCTYPE html>
+<html lang="fr">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <title>Luigi's Ghost Mansion — Fantôme Or vs Traqueurs (multi-joueur)</title>
+    <link rel="preconnect" href="https://fonts.googleapis.com" />
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+    <link
+      href="https://fonts.googleapis.com/css2?family=Creepster&family=Nunito:wght@400;600;800&display=swap"
+      rel="stylesheet"
+    />
+    <link rel="stylesheet" href="style.css" />
+    <!-- PeerJS : signalling WebRTC pour le multijoueur en ligne (serveur public gratuit) -->
+    <script src="https://unpkg.com/peerjs@1.5.4/dist/peerjs.min.js"></script>
+  </head>
+  <body>
+    <!-- ============ ÉCRAN D'ACCUEIL / LOBBY ============ -->
+    <section id="lobby" class="screen">
+      <div class="lobby-card">
+        <div class="ghost-deco" aria-hidden="true">👻</div>
+        <h1 class="title">Ghost Mansion</h1>
+        <p class="subtitle">
+          Façon <em>Luigi's Ghost Mansion</em> (Nintendo Land) — <b>1 Fantôme Or invisible</b>
+          contre <b>jusqu'à 4 Traqueurs</b> à la lampe torche.
+        </p>
+
+        <label class="field">
+          <span>Ton pseudo</span>
+          <input id="nameInput" type="text" maxlength="14" placeholder="ex : Luigi" autocomplete="off" />
+        </label>
+
+        <div class="actions">
+          <button id="createBtn" class="btn btn-primary">Créer une partie <small>(je serai le Fantôme)</small></button>
+          <div class="join-row">
+            <input id="codeInput" type="text" maxlength="16" placeholder="CODE" autocomplete="off" />
+            <button id="joinBtn" class="btn btn-secondary">Rejoindre</button>
+          </div>
+        </div>
+
+        <div id="lobbyStatus" class="status" role="status"></div>
+
+        <div class="help">
+          <h2>Règles du jeu</h2>
+          <ul>
+            <li><b>Le Fantôme Or</b> (le créateur) est invisible sur l'écran des Traqueurs. Il se déplace, <b>dash</b> (brièvement visible) et charge une <b>vortex</b> pour assommer les Traqueurs.</li>
+            <li><b>Les Traqueurs</b> balayent la pièce avec leur lampe : la lumière <b>révèle et blesse</b> le fantôme. La batterie de la lampe se vide en continu.</li>
+            <li>Un Traqueur assommé peut être <b>réveillé</b> par la lumière d'un coéquipier.</li>
+            <li><b>Victoire des Traqueurs :</b> vider la vie du fantôme avant la fin des <b>5 minutes</b>. <b>Victoire du Fantôme :</b> assommer tous les Traqueurs (ou tenir 5 min).</li>
+            <li>Partage le <b>code</b> pour jouer à plusieurs en ligne (1 Fantôme + jusqu'à 4 Traqueurs).</li>
+          </ul>
+        </div>
+      </div>
+    </section>
+
+    <!-- ============ ÉCRAN DE JEU ============ -->
+    <section id="game" class="screen hidden">
+      <header class="hud">
+        <div class="hud-left">
+          <span id="roleBadge" class="role-badge">—</span>
+        </div>
+        <div class="hud-center">
+          <div class="timer-wrap">
+            <span id="timerVal" class="timer">5:00</span>
+          </div>
+          <div id="ghostHpWrap" class="ghost-hp hidden">
+            <span class="ghp-label">Fantôme Or</span>
+            <div class="ghp-bar"><div id="ghpFill" class="ghp-fill"></div></div>
+            <span id="ghpVal" class="ghp-val">100</span>
+          </div>
+          <div id="trackersWrap" class="trackers-wrap hidden">
+            <span class="ghp-label">Traqueurs actifs</span>
+            <span id="trackersVal" class="trackers-val">0</span>
+          </div>
+        </div>
+        <div class="hud-right">
+          <span class="room-pill">Code : <b id="roomCodeVal">—</b></span>
+          <button id="muteBtn" class="btn-icon" title="Son">🔊</button>
+          <button id="leaveBtn" class="btn-icon" title="Quitter">✕</button>
+        </div>
+      </header>
+
+      <main class="stage">
+        <div class="canvas-wrap">
+          <canvas id="canvas"></canvas>
+
+          <!-- barre de proximité (Traqueurs) -->
+          <div id="proximityWrap" class="proximity hidden">
+            <span class="prox-label">Proximité du fantôme</span>
+            <div class="prox-bar"><div id="proxFill" class="prox-fill"></div></div>
+          </div>
+
+          <!-- alerte "charge du fantôme" -->
+          <div id="chargeWarn" class="charge-warn hidden">⚠ Le fantôme charge sa vortex !</div>
+
+          <!-- overlay attente / salle -->
+          <div id="waitOverlay" class="overlay">
+            <div class="overlay-card">
+              <h2 id="waitTitle">Salon</h2>
+              <p id="waitMsg">En attente des joueurs…</p>
+              <ul id="waitPlayers" class="wait-players"></ul>
+              <button id="startBtn" class="btn btn-primary hidden">Lancer la partie</button>
+            </div>
+          </div>
+
+          <!-- overlay fin de partie -->
+          <div id="overOverlay" class="overlay hidden">
+            <div class="overlay-card">
+              <h2 id="overTitle">Fin de partie</h2>
+              <p id="overMsg"></p>
+              <div class="overlay-actions">
+                <button id="rematchBtn" class="btn btn-primary">Rejouer</button>
+                <button id="menuBtn" class="btn btn-secondary">Menu</button>
+              </div>
+            </div>
+          </div>
+        </div>
+
+        <aside class="sidebar">
+          <h2 class="sidebar-title">Joueurs</h2>
+          <ul id="playerList" class="player-list"></ul>
+
+          <div id="batteryWrap" class="meter hidden">
+            <div class="meter-label">🔋 Batterie lampe</div>
+            <div class="meter-bar"><div id="batteryFill" class="battery-fill"></div></div>
+          </div>
+
+          <div id="vortexWrap" class="meter hidden">
+            <div class="meter-label">🌀 Charge vortex</div>
+            <div class="meter-bar"><div id="vortexFill" class="vortex-fill"></div></div>
+          </div>
+
+          <div id="dashWrap" class="meter hidden">
+            <div class="meter-label">💨 Dash</div>
+            <div class="meter-bar"><div id="dashFill" class="dash-fill"></div></div>
+          </div>
+
+          <div class="legend">
+            <div><span class="dot dot-ghost"></span> Fantôme Or — le chasse</div>
+            <div><span class="dot dot-luigi"></span> Luigi</div>
+            <div><span class="dot dot-mario"></span> Mario</div>
+            <div><span class="dot dot-waluigi"></span> Waluigi</div>
+            <div><span class="dot dot-wario"></span> Wario</div>
+          </div>
+
+          <div id="controlsHint" class="controls-hint">
+            <b>Contrôles</b>
+            <div id="controlsBody"></div>
+          </div>
+        </aside>
+      </main>
+
+      <div id="toast" class="toast hidden"></div>
+    </section>
+
+    <script src="config.js"></script>
+    <script src="net.js"></script>
+    <script src="sim.js"></script>
+    <script src="render.js"></script>
+    <script src="input.js"></script>
+  </body>
+</html>
