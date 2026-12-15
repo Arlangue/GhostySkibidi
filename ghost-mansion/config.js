@@ -45,7 +45,7 @@ const MEGA_RESPAWN_MIN = 22, MEGA_RESPAWN_MAX = 34;
 
 /* Petits soins du Fantôme (orbes d'énergie vitale) */
 const GHOST_HEAL_MAX = 3;
-const GHOST_HEAL_AMOUNT = 16;
+const GHOST_HEAL_AMOUNT = 10;
 const GHOST_HEAL_SPAWN_MIN = 7, GHOST_HEAL_SPAWN_MAX = 12;
 const GHOST_HEAL_PICKUP_RADIUS = 28;
 
