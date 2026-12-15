@@ -25,6 +25,18 @@
           contre <b>jusqu'à 4 Traqueurs</b> à la lampe torche.
         </p>
 
+        <div class="lobby-options">
+          <label id="mapField" class="map-field hidden" for="mapSelect">
+            <span>Carte</span>
+            <select id="mapSelect" aria-label="Carte"></select>
+          </label>
+          <div class="audio-bar" role="group" aria-label="Réglages audio">
+            <button id="lobbyMuteBtn" class="btn-icon" type="button" title="Couper le son" aria-label="Couper le son" aria-pressed="false">🔊</button>
+            <input id="lobbyVol" class="vol-range" type="range" min="0" max="100" step="1" value="100" aria-label="Volume général" title="Volume général" />
+            <span id="lobbyVolVal" class="vol-val">100 %</span>
+          </div>
+        </div>
+
         <label class="field">
           <span>Ton pseudo</span>
           <input id="nameInput" type="text" maxlength="14" placeholder="ex : Luigi" autocomplete="off" />
@@ -80,7 +92,8 @@
         <div class="hud-right">
           <span class="room-pill">Code : <b id="roomCodeVal">—</b></span>
           <button id="fxBtn" class="btn-icon fx-btn active" type="button" title="Effets visuels : activés" aria-label="Effets visuels" aria-pressed="true">FX</button>
-          <button id="muteBtn" class="btn-icon" title="Son">🔊</button>
+          <button id="muteBtn" class="btn-icon" type="button" title="Couper le son" aria-label="Couper le son" aria-pressed="false">🔊</button>
+          <input id="volSlider" class="vol-range vol-range-hud" type="range" min="0" max="100" step="1" value="100" aria-label="Volume général" title="Volume général" />
           <button id="leaveBtn" class="btn-icon" title="Quitter">✕</button>
         </div>
       </header>
@@ -106,6 +119,7 @@
             <div class="overlay-card">
               <h2 id="waitTitle">Salon</h2>
               <p id="waitMsg">En attente des joueurs…</p>
+              <p id="waitMap" class="wait-map">Carte : —</p>
               <ul id="waitPlayers" class="wait-players"></ul>
               <button id="startBtn" class="btn btn-primary hidden">Lancer la partie</button>
             </div>

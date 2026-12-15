@@ -28,20 +28,126 @@ function hexA(hex, a) {
   return `rgba(${(n >> 16) & 255},${(n >> 8) & 255},${n & 255},${a})`;
 }
 
-function drawMansion() {
-  const tile = 48;
-  for (let y = 0; y < WORLD_H; y += tile) {
-    for (let x = 0; x < WORLD_W; x += tile) {
-      const even = ((x / tile) + (y / tile)) % 2 === 0;
-      ctx.fillStyle = even ? "#1b1030" : "#221440";
-      ctx.fillRect(x, y, tile, tile);
+/* ---------------- Manoir : sol, tapis, poutres, murs, obstacles, torches ----------------
+   Tout est lu dynamiquement dans WORLD_W/H, WALL, OBSTACLES et ACTIVE_MAP.decor
+   (aucune coordonnée codée en dur pour une carte précise). */
+function rrectPath(x, y, w, h, r) {
+  r = Math.max(0, Math.min(r, w / 2, h / 2));
+  ctx.beginPath();
+  ctx.moveTo(x + r, y);
+  ctx.lineTo(x + w - r, y);
+  ctx.quadraticCurveTo(x + w, y, x + w, y + r);
+  ctx.lineTo(x + w, y + h - r);
+  ctx.quadraticCurveTo(x + w, y + h, x + w - r, y + h);
+  ctx.lineTo(x + r, y + h);
+  ctx.quadraticCurveTo(x, y + h, x, y + h - r);
+  ctx.lineTo(x, y + r);
+  ctx.quadraticCurveTo(x, y, x + r, y);
+  ctx.closePath();
+}
+
+function getActiveMapDef() {
+  if (typeof ACTIVE_MAP !== "undefined" && ACTIVE_MAP) return ACTIVE_MAP;
+  if (typeof MAP_DEFS !== "undefined" && MAP_DEFS) {
+    for (const id in MAP_DEFS) {
+      const m = MAP_DEFS[id];
+      if (m && m.w === WORLD_W && m.h === WORLD_H) return m;
     }
   }
-  ctx.fillStyle = "rgba(120,40,60,0.25)";
-  ctx.fillRect(WORLD_W / 2 - 180, WORLD_H / 2 - 110, 360, 220);
-  ctx.strokeStyle = "rgba(200,120,140,0.25)";
+  return null;
+}
+
+function drawFloorChecker() {
+  const tile = 48;
+  const cols = Math.ceil(WORLD_W / tile), rows = Math.ceil(WORLD_H / tile);
+  const colors = ["#1b1030", "#221440"];
+  for (let pass = 0; pass < 2; pass++) {
+    ctx.fillStyle = colors[pass];
+    ctx.beginPath();
+    for (let r = 0; r < rows; r++) {
+      for (let c = (pass + r) % 2; c < cols; c += 2) {
+        const x = c * tile, y = r * tile;
+        ctx.rect(x, y, Math.min(tile, WORLD_W - x), Math.min(tile, WORLD_H - y));
+      }
+    }
+    ctx.fill();
+  }
+}
+
+function drawRug(r) {
+  if (!r) return;
+  const x = Number(r.x), y = Number(r.y), w = Number(r.w), h = Number(r.h);
+  if (!Number.isFinite(x) || !Number.isFinite(y) || !Number.isFinite(w) || !Number.isFinite(h) || w <= 0 || h <= 0) return;
+  ctx.save();
+  ctx.fillStyle = r.fill || "rgba(120,40,60,0.25)";
+  ctx.fillRect(x, y, w, h);
+  ctx.strokeStyle = r.stroke || "rgba(200,120,140,0.25)";
   ctx.lineWidth = 3;
-  ctx.strokeRect(WORLD_W / 2 - 180, WORLD_H / 2 - 110, 360, 220);
+  ctx.strokeRect(x + 1.5, y + 1.5, w - 3, h - 3);
+  // liseré intérieur décoratif (tapis)
+  const inset = Math.min(12, w * 0.1, h * 0.1);
+  if (inset > 4) {
+    ctx.lineWidth = 1.5;
+    ctx.globalAlpha = 0.65;
+    ctx.strokeRect(x + inset, y + inset, w - inset * 2, h - inset * 2);
+  }
+  ctx.restore();
+}
+
+function drawBeamDecor(b) {
+  if (!b || typeof b !== "object") return;
+  ctx.save();
+  // Variante explicite : poutre rectangulaire { x, y, w, h }
+  if (typeof b.x === "number" && typeof b.y === "number" && typeof b.w === "number" && typeof b.h === "number" &&
+      Number.isFinite(b.x) && Number.isFinite(b.y) && Number.isFinite(b.w) && Number.isFinite(b.h) && b.w > 0 && b.h > 0) {
+    ctx.fillStyle = "rgba(70,46,60,0.30)";
+    ctx.fillRect(b.x, b.y, b.w, b.h);
+    ctx.strokeStyle = "rgba(190,150,150,0.14)";
+    ctx.lineWidth = 1;
+    ctx.strokeRect(b.x + 0.5, b.y + 0.5, b.w - 1, b.h - 1);
+    ctx.restore();
+    return;
+  }
+  // Format de carte : { x1, x2, x3, x4 } → poutres verticales (colonnes de charpente)
+  const verticals = [];
+  if (Array.isArray(b.xs)) for (const v of b.xs) if (typeof v === "number" && Number.isFinite(v)) verticals.push(v);
+  for (const key of ["x1", "x2", "x3", "x4"]) if (typeof b[key] === "number" && Number.isFinite(b[key])) verticals.push(b[key]);
+  if (!verticals.length && typeof b.x === "number" && Number.isFinite(b.x)) verticals.push(b.x);
+  const y0 = WALL, y1 = WORLD_H - WALL;
+  if (verticals.length) {
+    const bw = Math.max(8, Math.min(18, WORLD_W * 0.011));
+    for (let i = 0; i < verticals.length; i++) {
+      const bx = verticals[i];
+      if (!(bx > WALL && bx < WORLD_W - WALL) || y1 <= y0) continue;
+      const x0 = clamp(bx - bw / 2, WALL, Math.max(WALL, WORLD_W - WALL - bw));
+      const g = ctx.createLinearGradient(x0, 0, x0 + bw, 0);
+      g.addColorStop(0, "rgba(18,10,28,0.20)");
+      g.addColorStop(0.5, "rgba(70,46,60,0.34)");
+      g.addColorStop(1, "rgba(18,10,28,0.20)");
+      ctx.fillStyle = g;
+      ctx.fillRect(x0, y0, bw, y1 - y0);
+      ctx.strokeStyle = "rgba(190,150,150,0.12)";
+      ctx.lineWidth = 1;
+      ctx.beginPath();
+      ctx.moveTo(x0 + 0.5, y0); ctx.lineTo(x0 + 0.5, y1);
+      ctx.moveTo(x0 + bw - 0.5, y0); ctx.lineTo(x0 + bw - 0.5, y1);
+      ctx.stroke();
+    }
+  } else if (typeof b.y === "number" && Number.isFinite(b.y) && b.y > WALL && b.y < WORLD_H - WALL && WORLD_W > 2 * WALL) {
+    // Variante : poutre horizontale { y }
+    const bh = Math.max(8, Math.min(18, WORLD_H * 0.016));
+    const by0 = clamp(b.y - bh / 2, WALL, Math.max(WALL, WORLD_H - WALL - bh));
+    const g = ctx.createLinearGradient(0, by0, 0, by0 + bh);
+    g.addColorStop(0, "rgba(18,10,28,0.20)");
+    g.addColorStop(0.5, "rgba(70,46,60,0.34)");
+    g.addColorStop(1, "rgba(18,10,28,0.20)");
+    ctx.fillStyle = g;
+    ctx.fillRect(WALL, by0, WORLD_W - 2 * WALL, bh);
+  }
+  ctx.restore();
+}
+
+function drawWalls() {
   ctx.fillStyle = "#2a1a4a";
   ctx.fillRect(0, 0, WORLD_W, WALL);
   ctx.fillRect(0, WORLD_H - WALL, WORLD_W, WALL);
@@ -49,11 +155,288 @@ function drawMansion() {
   ctx.fillRect(WORLD_W - WALL, 0, WALL, WORLD_H);
   ctx.strokeStyle = "rgba(120,90,200,0.4)";
   ctx.lineWidth = 2;
-  ctx.strokeRect(WALL, WALL, WORLD_W - 2 * WALL, WORLD_H - 2 * WALL);
-  const g = ctx.createRadialGradient(WORLD_W / 2, WORLD_H / 2, 120, WORLD_W / 2, WORLD_H / 2, 520);
-  g.addColorStop(0, "rgba(0,0,0,0)");
-  g.addColorStop(1, "rgba(0,0,0,0.55)");
+  ctx.strokeRect(WALL, WALL, Math.max(0, WORLD_W - 2 * WALL), Math.max(0, WORLD_H - 2 * WALL));
+  // moulures discrètes pour donner du relief aux murs
+  ctx.strokeStyle = "rgba(170,140,240,0.16)";
+  ctx.lineWidth = 1.5;
+  const inset = Math.max(4, WALL * 0.3);
+  if (WALL - inset > 1) ctx.strokeRect(WALL - inset, WALL - inset, WORLD_W - 2 * (WALL - inset), WORLD_H - 2 * (WALL - inset));
+  ctx.strokeStyle = "rgba(80,50,150,0.45)";
+  ctx.strokeRect(1, 1, Math.max(0, WORLD_W - 2), Math.max(0, WORLD_H - 2));
+}
+
+/* --- Obstacles : le visuel reprend exactement la boîte de collision { x, y, w, h, type } --- */
+function drawShelfArt(x, y, w, h) {
+  ctx.fillStyle = "#3a2338";
+  rrectPath(x, y, w, h, 4); ctx.fill();
+  ctx.strokeStyle = "rgba(170,120,130,0.55)"; ctx.lineWidth = 2; ctx.stroke();
+  const books = ["#7a3b4e", "#3f5f8a", "#6a4b9a", "#9a6a3a", "#4a7a5a", "#8a4a3a"];
+  if (h > w) {
+    const rows = Math.max(1, Math.floor(h / 34));
+    const rh = h / rows;
+    for (let i = 0; i < rows; i++) {
+      const ry = y + i * rh;
+      ctx.fillStyle = "#241322"; ctx.fillRect(x + 5, ry + 4, Math.max(0, w - 10), Math.max(0, rh - 8));
+      const n = 3, bw = (w - 12) / n;
+      for (let k = 0; k < n; k++) {
+        if (bw <= 1) break;
+        const bh = Math.min(rh - 14, 10 + ((i * 7 + k * 5) % 9));
+        if (bh <= 0) continue;
+        ctx.fillStyle = books[(i * 3 + k) % books.length];
+        ctx.fillRect(x + 6 + k * bw, ry + rh - 6 - bh, Math.max(1, bw - 3), bh);
+      }
+      ctx.fillStyle = "#5a3540"; ctx.fillRect(x + 3, ry + rh - 4, Math.max(0, w - 6), 3);
+    }
+  } else {
+    const colsN = Math.max(1, Math.floor(w / 40));
+    const cw = w / colsN;
+    for (let i = 0; i < colsN; i++) {
+      const cx = x + i * cw;
+      ctx.fillStyle = "#241322"; ctx.fillRect(cx + 4, y + 5, Math.max(0, cw - 8), Math.max(0, h - 10));
+      const n = 4, step = (cw - 10) / n;
+      for (let k = 0; k < n; k++) {
+        if (step <= 1.5) break;
+        const bh = Math.min(h - 14, 13 + ((i * 5 + k * 7) % 16));
+        if (bh <= 0) continue;
+        ctx.fillStyle = books[(i * 4 + k) % books.length];
+        ctx.fillRect(cx + 5 + k * step, y + h - 6 - bh, Math.max(1, step - 2), bh);
+      }
+      ctx.fillStyle = "#5a3540"; ctx.fillRect(cx + cw - 4, y + 3, 3, Math.max(0, h - 6));
+    }
+  }
+  ctx.fillStyle = "rgba(255,220,200,0.08)";
+  ctx.fillRect(x + 2, y + 2, Math.max(0, w - 4), Math.min(4, h * 0.2));
+}
+
+function drawTableArt(x, y, w, h) {
+  ctx.fillStyle = "#4a2c34";
+  rrectPath(x, y, w, h, 8); ctx.fill();
+  ctx.strokeStyle = "rgba(195,135,125,0.5)"; ctx.lineWidth = 2; ctx.stroke();
+  ctx.fillStyle = "#6b403a";
+  rrectPath(x + 5, y + 5, Math.max(0, w - 10), Math.max(0, h - 10), 6); ctx.fill();
+  ctx.strokeStyle = "rgba(30,14,26,0.35)"; ctx.lineWidth = 1.5;
+  const lines = Math.max(2, Math.floor(h / 22));
+  for (let i = 1; i < lines; i++) {
+    const ly = y + 8 + (h - 16) * (i / lines);
+    ctx.beginPath(); ctx.moveTo(x + 10, ly); ctx.lineTo(x + w - 10, ly); ctx.stroke();
+  }
+  ctx.fillStyle = "rgba(255,225,190,0.10)";
+  rrectPath(x + 9, y + 8, Math.max(0, w - 18), Math.max(3, h * 0.16), 3); ctx.fill();
+  // bougeoir central
+  const cx = x + w / 2, cy = y + h / 2, cr = Math.min(w, h) * 0.11;
+  ctx.fillStyle = "#d9b56b"; ctx.beginPath(); ctx.arc(cx, cy, cr, 0, Math.PI * 2); ctx.fill();
+  ctx.fillStyle = "#fff0c0"; ctx.beginPath(); ctx.arc(cx, cy, cr * 0.5, 0, Math.PI * 2); ctx.fill();
+}
+
+function drawCrateArt(x, y, w, h) {
+  ctx.fillStyle = "#5a3a24";
+  rrectPath(x, y, w, h, 3); ctx.fill();
+  ctx.strokeStyle = "#2a1820"; ctx.lineWidth = 3; ctx.stroke();
+  ctx.strokeStyle = "rgba(30,16,20,0.55)"; ctx.lineWidth = 2;
+  ctx.beginPath();
+  ctx.moveTo(x + 4, y + 4); ctx.lineTo(x + w - 4, y + h - 4);
+  ctx.moveTo(x + w - 4, y + 4); ctx.lineTo(x + 4, y + h - 4);
+  ctx.stroke();
+  ctx.strokeStyle = "rgba(205,155,105,0.35)"; ctx.lineWidth = 2;
+  ctx.strokeRect(x + 4, y + 4, Math.max(0, w - 8), Math.max(0, h - 8));
+  ctx.fillStyle = "#c9a46a";
+  const pts = [[x + 8, y + 8], [x + w - 8, y + 8], [x + 8, y + h - 8], [x + w - 8, y + h - 8]];
+  for (const pt of pts) { ctx.beginPath(); ctx.arc(pt[0], pt[1], 2, 0, Math.PI * 2); ctx.fill(); }
+}
+
+function drawPillarArt(x, y, w, h) {
+  const cx = x + w / 2, cy = y + h / 2, r = Math.min(w, h) / 2;
+  ctx.fillStyle = "#3a3550";
+  rrectPath(x, y, w, h, 7); ctx.fill();
+  ctx.strokeStyle = "rgba(170,160,220,0.45)"; ctx.lineWidth = 2; ctx.stroke();
+  ctx.fillStyle = "#4f4a70"; ctx.beginPath(); ctx.arc(cx, cy, r * 0.74, 0, Math.PI * 2); ctx.fill();
+  ctx.strokeStyle = "rgba(200,190,255,0.4)"; ctx.lineWidth = 2;
+  ctx.beginPath(); ctx.arc(cx, cy, r * 0.54, 0, Math.PI * 2); ctx.stroke();
+  ctx.fillStyle = "rgba(230,220,255,0.16)";
+  ctx.beginPath(); ctx.ellipse(cx - r * 0.2, cy - r * 0.24, r * 0.28, r * 0.18, -0.6, 0, Math.PI * 2); ctx.fill();
+  ctx.fillStyle = "#c9a45a"; ctx.beginPath(); ctx.arc(cx, cy, r * 0.2, 0, Math.PI * 2); ctx.fill();
+}
+
+function drawStatueArt(x, y, w, h) {
+  const cx = x + w / 2, cy = y + h / 2, r = Math.min(w, h) / 2;
+  ctx.fillStyle = "#3d3856";
+  rrectPath(x + 2, y + 2, Math.max(0, w - 4), Math.max(0, h - 4), 5); ctx.fill();
+  ctx.strokeStyle = "rgba(190,180,230,0.45)"; ctx.lineWidth = 1.5; ctx.stroke();
+  ctx.fillStyle = "#8a849e";
+  ctx.beginPath(); ctx.ellipse(cx, cy + r * 0.28, r * 0.48, r * 0.3, 0, 0, Math.PI * 2); ctx.fill();
+  ctx.beginPath(); ctx.arc(cx, cy - r * 0.2, r * 0.3, 0, Math.PI * 2); ctx.fill();
+  ctx.fillStyle = "rgba(255,236,190,0.35)";
+  ctx.beginPath(); ctx.arc(cx - r * 0.08, cy - r * 0.28, r * 0.12, 0, Math.PI * 2); ctx.fill();
+  ctx.fillStyle = "#c9a45a"; ctx.beginPath(); ctx.arc(cx, cy - r * 0.2, r * 0.1, 0, Math.PI * 2); ctx.fill();
+}
+
+function drawSofaArt(x, y, w, h) {
+  ctx.fillStyle = "#5a2548";
+  rrectPath(x, y, w, h, 12); ctx.fill();
+  ctx.strokeStyle = "rgba(225,155,205,0.4)"; ctx.lineWidth = 2; ctx.stroke();
+  // dossier
+  ctx.fillStyle = "#743060";
+  rrectPath(x + 4, y + 4, Math.max(0, w - 8), Math.max(8, h * 0.3), 8); ctx.fill();
+  // accoudoirs
+  const aw = Math.max(6, Math.min(w * 0.11, w * 0.3));
+  ctx.fillStyle = "#692a56";
+  rrectPath(x + 4, y + 4, aw, Math.max(0, h - 8), 7); ctx.fill();
+  rrectPath(x + w - 4 - aw, y + 4, aw, Math.max(0, h - 8), 7); ctx.fill();
+  // coussins
+  const n = w > 150 ? 3 : 2;
+  const innerX = x + aw + 8, innerW = Math.max(0, w - 2 * aw - 16);
+  if (innerW <= 6) return;
+  const cw = innerW / n;
+  for (let i = 0; i < n; i++) {
+    ctx.fillStyle = i % 2 ? "#824070" : "#7a3a68";
+    rrectPath(innerX + i * cw + 2, y + h * 0.34, Math.max(0, cw - 4), Math.max(0, h * 0.6 - 4), 6); ctx.fill();
+    ctx.strokeStyle = "rgba(30,10,30,0.35)"; ctx.lineWidth = 1.5; ctx.stroke();
+  }
+}
+
+function drawFireplaceArt(x, y, w, h, idx) {
+  ctx.fillStyle = "#4a4058";
+  rrectPath(x, y, w, h, 6); ctx.fill();
+  ctx.strokeStyle = "rgba(200,190,230,0.4)"; ctx.lineWidth = 2; ctx.stroke();
+  // manteau
+  ctx.fillStyle = "#3a3048";
+  rrectPath(x + 4, y + 4, Math.max(0, w - 8), Math.max(6, h * 0.18), 4); ctx.fill();
+  // âtre
+  const fw = w * 0.56, fh = h * 0.6;
+  const fx0 = x + (w - fw) / 2, fy0 = y + h - fh - 5;
+  ctx.fillStyle = "#140a18";
+  rrectPath(fx0, fy0, fw, fh, 5); ctx.fill();
+  ctx.strokeStyle = "#6a5a7a"; ctx.lineWidth = 2; ctx.stroke();
+  // lueur des flammes
+  const t = fxState.t, reduced = !!fxReduced();
+  const f = reduced ? 1 : 0.8 + 0.2 * Math.sin(t * 12 + idx * 1.7);
+  const fcx = x + w / 2, fcy = fy0 + fh * 0.6;
+  const glow = ctx.createRadialGradient(fcx, fcy, 2, fcx, fcy, fw * 0.75);
+  glow.addColorStop(0, `rgba(255,150,60,${0.55 * f})`);
+  glow.addColorStop(1, "rgba(255,90,40,0)");
+  ctx.fillStyle = glow;
+  ctx.beginPath(); ctx.arc(fcx, fcy, fw * 0.75, 0, Math.PI * 2); ctx.fill();
+  // bûches
+  ctx.strokeStyle = "#3a241c"; ctx.lineWidth = Math.max(3, fh * 0.12); ctx.lineCap = "round";
+  ctx.beginPath(); ctx.moveTo(fx0 + fw * 0.22, fy0 + fh * 0.82); ctx.lineTo(fx0 + fw * 0.78, fy0 + fh * 0.72); ctx.stroke();
+  // flammes
+  for (let i = 0; i < 3; i++) {
+    const px = fx0 + fw * (0.3 + i * 0.2), py = fy0 + fh * 0.76;
+    const fl = fh * (0.42 + (reduced ? 0 : 0.12 * Math.sin(t * 9 + i * 2 + idx))) * (0.85 + f * 0.2);
+    ctx.fillStyle = i === 1 ? "#ffe08a" : "#ff9d2e";
+    ctx.beginPath();
+    ctx.moveTo(px - fw * 0.07, py);
+    ctx.quadraticCurveTo(px - fw * 0.09, py - fl * 0.55, px, py - fl);
+    ctx.quadraticCurveTo(px + fw * 0.09, py - fl * 0.55, px + fw * 0.07, py);
+    ctx.closePath(); ctx.fill();
+  }
+}
+
+function drawGenericObstacleArt(x, y, w, h) {
+  ctx.fillStyle = "#3b2a44";
+  rrectPath(x, y, w, h, Math.min(8, w * 0.15, h * 0.15)); ctx.fill();
+  ctx.strokeStyle = "rgba(190,160,230,0.45)"; ctx.lineWidth = 2; ctx.stroke();
+  ctx.fillStyle = "rgba(255,230,200,0.08)";
+  ctx.fillRect(x + 4, y + 4, Math.max(0, w - 8), Math.min(8, h * 0.22));
+  const inset = Math.min(7, w * 0.18, h * 0.18);
+  if (w - inset * 2 > 4 && h - inset * 2 > 4) {
+    ctx.strokeStyle = "rgba(20,10,30,0.35)"; ctx.lineWidth = 1.5;
+    ctx.strokeRect(x + inset, y + inset, w - inset * 2, h - inset * 2);
+  }
+}
+
+function drawObstacle(o, idx) {
+  if (!o) return;
+  const x = Number(o.x), y = Number(o.y), w = Number(o.w), h = Number(o.h);
+  if (!Number.isFinite(x) || !Number.isFinite(y) || !Number.isFinite(w) || !Number.isFinite(h) || w <= 0 || h <= 0) return;
+  const type = o.type != null ? String(o.type) : "";
+  ctx.save();
+  // ombre portée
+  ctx.fillStyle = "rgba(0,0,0,0.28)";
+  rrectPath(x + 4, y + 5, w, h, Math.min(8, w * 0.18, h * 0.18));
+  ctx.fill();
+  switch (type) {
+    case "shelf": drawShelfArt(x, y, w, h); break;
+    case "table": drawTableArt(x, y, w, h); break;
+    case "crate": drawCrateArt(x, y, w, h); break;
+    case "pillar": drawPillarArt(x, y, w, h); break;
+    case "statue": drawStatueArt(x, y, w, h); break;
+    case "sofa": drawSofaArt(x, y, w, h); break;
+    case "fireplace": drawFireplaceArt(x, y, w, h, idx); break;
+    default: drawGenericObstacleArt(x, y, w, h, type); break;
+  }
+  ctx.restore();
+}
+
+function drawTorch(tc) {
+  if (!tc) return;
+  const x = Number(tc.x), y = Number(tc.y);
+  if (!Number.isFinite(x) || !Number.isFinite(y)) return;
+  const t = fxState.t, reduced = !!fxReduced();
+  const f = reduced ? 0.95 : 0.84 + 0.11 * Math.sin(t * 11 + x * 0.37 + y * 0.21) + 0.05 * Math.sin(t * 23 + x * 0.11);
+  ctx.save();
+  // halo sur le mur / le sol
+  const R = 120 * (0.92 + 0.1 * f);
+  const g = ctx.createRadialGradient(x, y, 2, x, y, R);
+  g.addColorStop(0, `rgba(255,190,90,${0.34 * f})`);
+  g.addColorStop(0.45, `rgba(255,140,60,${0.13 * f})`);
+  g.addColorStop(1, "rgba(255,140,60,0)");
   ctx.fillStyle = g;
+  ctx.beginPath(); ctx.arc(x, y, R, 0, Math.PI * 2); ctx.fill();
+  // applique / brasero
+  ctx.fillStyle = "#33231c"; ctx.beginPath(); ctx.arc(x, y, 7, 0, Math.PI * 2); ctx.fill();
+  ctx.fillStyle = "#5a4030"; ctx.beginPath(); ctx.arc(x, y, 4, 0, Math.PI * 2); ctx.fill();
+  // flamme
+  const sway = reduced ? 0 : Math.sin(t * 9 + x * 0.5) * 1.6;
+  const fh = 14 + 5 * f;
+  ctx.fillStyle = "#ff9d2e";
+  ctx.beginPath();
+  ctx.moveTo(x - 5, y + 1);
+  ctx.quadraticCurveTo(x - 6, y - fh * 0.5, x + sway, y - fh);
+  ctx.quadraticCurveTo(x + 6, y - fh * 0.5, x + 5, y + 1);
+  ctx.closePath(); ctx.fill();
+  ctx.fillStyle = "#ffe08a";
+  ctx.beginPath(); ctx.ellipse(x + sway * 0.4, y - fh * 0.32, 2.5, fh * 0.34, 0, 0, Math.PI * 2); ctx.fill();
+  ctx.restore();
+}
+
+function drawMansion() {
+  const map = getActiveMapDef();
+  const decor = (map && map.decor && typeof map.decor === "object") ? map.decor : {};
+  // 1. sol en damier
+  drawFloorChecker();
+  // 2. tapis (decor.rugs, sinon tapis central de repli dimensionné sur le monde)
+  const rugs = Array.isArray(decor.rugs) ? decor.rugs : [];
+  if (rugs.length) {
+    for (let i = 0; i < rugs.length; i++) drawRug(rugs[i]);
+  } else {
+    const fw = Math.max(40, Math.min(360, WORLD_W - 2 * WALL));
+    const fh = Math.max(40, Math.min(220, WORLD_H - 2 * WALL));
+    drawRug({
+      x: WORLD_W / 2 - fw / 2, y: WORLD_H / 2 - fh / 2, w: fw, h: fh,
+      fill: "rgba(120,40,60,0.25)", stroke: "rgba(200,120,140,0.25)",
+    });
+  }
+  // 3. poutres décoratives
+  const beams = Array.isArray(decor.beams) ? decor.beams : [];
+  for (let i = 0; i < beams.length; i++) drawBeamDecor(beams[i]);
+  // 4. murs
+  drawWalls();
+  // 5. obstacles (les visuels correspondent aux colliders OBSTACLES)
+  const obs = (typeof OBSTACLES !== "undefined" && Array.isArray(OBSTACLES))
+    ? OBSTACLES : (map && Array.isArray(map.obstacles) ? map.obstacles : []);
+  for (let i = 0; i < obs.length; i++) drawObstacle(obs[i], i);
+  // 6. torches murales
+  const torches = Array.isArray(decor.torches) ? decor.torches : [];
+  for (let i = 0; i < torches.length; i++) drawTorch(torches[i]);
+  // 7. vignette adaptée à la taille du monde
+  const cx = WORLD_W / 2, cy = WORLD_H / 2;
+  const inner = Math.min(WORLD_W, WORLD_H) * 0.12;
+  const outer = Math.hypot(WORLD_W, WORLD_H) * 0.56;
+  const vg = ctx.createRadialGradient(cx, cy, inner, cx, cy, outer);
+  vg.addColorStop(0, "rgba(0,0,0,0)");
+  vg.addColorStop(1, "rgba(0,0,0,0.55)");
+  ctx.fillStyle = vg;
   ctx.fillRect(0, 0, WORLD_W, WORLD_H);
 }
 
@@ -168,7 +551,7 @@ const fxState = {
   t: 0, enabled: true,
   trauma: 0, shakeX: 0, shakeY: 0,
   hitHeat: 0, hitPulse: 0, hitPulseCd: 0, prevHealCd: 0,
-  vortexFlash: 0, faintFlash: 0, reviveFlash: 0, startFlash: 0,
+  vortexFlash: 0, faintFlash: 0, reviveFlash: 0, startFlash: 0, prevFlashScreenT: 0,
   particles: [], rings: [], after: [], floaters: [], motes: [],
   prevHealth: null, prevPhase: null,
   prevFainted: {}, prevBattery: {}, prevMega: {}, prevPickupCd: {}, prevSidestepCd: {}, prevSidestepT: {},
@@ -307,7 +690,7 @@ function fxOnPickup(x, y, kind) {
     fxBurst(x, y, FX_ORANGE, 20, 230, { sparkChance: 0.45, sizeMax: 5 });
     fxBurst(x, y, FX_GOLD, 14, 160, { sparkChance: 0.3 });
     fxRing(x, y, 16, 104, 0.5, FX_AMBER, 6);
-    fxFloatText(x, y - 42, "🍗 Mega Cooking !", FX_AMBER, 20);
+    // Le texte « 🍗 MEGA COOKING ! » est poussé par sim.js (onMegaPickupEvent) : pas de doublon ici.
   } else {
     fxBurst(x, y, FX_GOLD, 18, 210, { sparkChance: 0.55 });
     fxBurst(x, y, FX_WHITE, 8, 140, { sparkChance: 0.25 });
@@ -322,6 +705,23 @@ function fxPickup(x, y, kind) { fxOnPickup(x, y, kind || "battery"); }
 function fxUpdate(dt) {
   dt = Math.min(Math.max(dt || 0, 0), 0.05);
   fxState.t += dt;
+
+  // éclair de lumière : nouvel éclair détecté → éclat local autour du fantôme
+  if (flashScreenT > 0.75 && fxState.prevFlashScreenT <= 0.5) {
+    const fpos = getGhostRenderPos();
+    if (fpos) {
+      fxBurst(fpos.x, fpos.y, FX_GOLD, 22, 260, { sparkChance: 0.6, sizeMax: 5.5, lifeMax: 0.7 });
+      fxBurst(fpos.x, fpos.y, FX_WHITE, 12, 180, { sparkChance: 0.3 });
+      fxRing(fpos.x, fpos.y, 16, 140, 0.55, FX_GOLD, 6);
+      fxRing(fpos.x, fpos.y, 8, 90, 0.4, FX_WHITE, 3);
+    }
+    fxShake(0.22);
+  }
+  fxState.prevFlashScreenT = flashScreenT;
+  // décroissance de l'éclair de lumière (révélation sans dégâts)
+  const flashFadeDur = (typeof LIGHT_FLASH_FADE === "number" && LIGHT_FLASH_FADE > 0) ? LIGHT_FLASH_FADE : 0.55;
+  if (flashScreenT > 0) flashScreenT = Math.max(0, flashScreenT - dt / flashFadeDur);
+  if (flashBeaconT > 0) flashBeaconT = Math.max(0, flashBeaconT - dt);
 
   // décroissances
   fxState.trauma = Math.max(0, fxState.trauma - dt * 1.6);
@@ -375,6 +775,7 @@ function fxUpdate(dt) {
       fxState.hpTrail = clamp(ghostHealth / (ghostMaxHealth || GHOST_HP), 0, 1);
       fxState.hpTrailHold = 0;
       fxState.ghostDashPrev = false; fxState.prevHasG = false;
+      fxState.prevFlashScreenT = 0;
       fxState.ghostPrevX = null; fxState.ghostPrevY = null;
       fxState.particles.length = 0; fxState.rings.length = 0;
       fxState.after.length = 0; fxState.floaters.length = 0;
@@ -467,11 +868,15 @@ function fxUpdate(dt) {
       fxState.prevMega[id] = p.megaT || 0;
 
       const ps = fxState.prevSidestepCd[id];
-      if (ps != null && p.sidestepCd > 0.25 && ps - p.sidestepCd > 0.4) fxOnPickup(p.rx, p.ry, "megacook");
+      if (ps != null && p.sidestepCd > 0.25 && ps - p.sidestepCd > 0.4) {
+        // esquive déclenchée : simple impulsion bleue, aucun texte « Mega Cooking »
+        fxRing(p.rx, p.ry, 12, 52, 0.28, FX_BLUE, 3);
+        fxBurst(p.rx, p.ry, FX_BLUE, 6, 140, { sparkChance: 0.5, sizeMax: 3 });
+      }
       fxState.prevSidestepCd[id] = p.sidestepCd || 0;
     }
 
-    // --- fantôme : Mega Cooking / recharges de talents ---
+    // --- fantôme : recharges de talents (les baisses de cooldown ne sont pas des pickups) ---
     if (gp) {
       const gm = fxState.prevGhostMega || 0;
       if ((gp.megaT || 0) - gm > 1 && fxState.prevHealCd <= 0) {
@@ -479,8 +884,7 @@ function fxUpdate(dt) {
         fxOnPickup(gp.rx, gp.ry, "megacook");
       }
       fxState.prevGhostMega = gp.megaT || 0;
-      if (fxState.prevDashCd != null && gp.dashCd > 0.3 && fxState.prevDashCd - gp.dashCd > 0.5) fxOnPickup(gp.rx, gp.ry, "megacook");
-      if (fxState.prevVortexCd != null && gp.vortexCd > 0.3 && fxState.prevVortexCd - gp.vortexCd > 0.5) fxOnPickup(gp.rx, gp.ry, "megacook");
+      // dash et vortex ont déjà leurs propres FX (traînée / ondes) : pas de faux « Mega Cooking » ici.
       fxState.prevDashCd = gp.dashCd;
       fxState.prevVortexCd = gp.vortexCd;
     }
@@ -719,26 +1123,126 @@ function fxDrawAmbient() {
   ctx.restore();
 }
 
-/* Halo des batteries dorées et du Mega Cooking (si présents dans la partie) */
-function fxDrawPickupGlow() {
-  if (fxReduced()) return;
-  const t = fxState.t;
+/* Halo + icônes des batteries dorées et du Mega Cooking (si présents dans la partie) */
+function drawSparkle(x, y, r, color) {
+  ctx.fillStyle = color;
+  ctx.beginPath();
+  ctx.moveTo(x, y - r);
+  ctx.quadraticCurveTo(x, y, x + r, y);
+  ctx.quadraticCurveTo(x, y, x, y + r);
+  ctx.quadraticCurveTo(x, y, x - r, y);
+  ctx.quadraticCurveTo(x, y, x, y - r);
+  ctx.closePath();
+  ctx.fill();
+}
+
+/* Icône de batterie dorée : toujours dessinée, même en mode effets réduits */
+function drawGoldenBatteryIcon(x, y, pul) {
   ctx.save();
-  ctx.globalCompositeOperation = "lighter";
-  if (typeof goldenBatteries !== "undefined" && goldenBatteries) {
+  ctx.translate(x, y);
+  // marqueur au sol
+  ctx.strokeStyle = "rgba(255,212,94,0.55)";
+  ctx.lineWidth = 2;
+  ctx.beginPath(); ctx.ellipse(0, 10, 19, 7.5, 0, 0, Math.PI * 2); ctx.stroke();
+  // batterie inclinée
+  ctx.save();
+  ctx.rotate(-0.28);
+  const bw = 22, bh = 12;
+  ctx.fillStyle = "#ffd45e";
+  rrectPath(-bw / 2, -bh / 2, bw, bh, 3); ctx.fill();
+  ctx.strokeStyle = "#5a3a08"; ctx.lineWidth = 1.5; ctx.stroke();
+  ctx.fillStyle = "#fff0b0";
+  ctx.fillRect(bw / 2, -bh * 0.28, 4, bh * 0.56);
+  ctx.strokeStyle = "#5a3a08"; ctx.lineWidth = 1.5;
+  ctx.strokeRect(bw / 2, -bh * 0.28, 4, bh * 0.56);
+  // éclair
+  ctx.fillStyle = "#3a2408";
+  ctx.beginPath();
+  ctx.moveTo(1, -6); ctx.lineTo(-4, 2); ctx.lineTo(0, 2); ctx.lineTo(-1, 7); ctx.lineTo(4, -1); ctx.lineTo(0, -1);
+  ctx.closePath(); ctx.fill();
+  ctx.restore();
+  // reflets / étincelles
+  drawSparkle(-11, -11, 3 + pul * 1.5, "#fff6d8");
+  drawSparkle(11, -14, 2.5 + pul * 1.2, "#fff6d8");
+  ctx.restore();
+}
+
+/* Icône de Mega Cooking (pilon de poulet sur assiette) : toujours dessinée, même en mode effets réduits */
+function drawMegaCookingIcon(x, y, pul) {
+  ctx.save();
+  ctx.translate(x, y);
+  // ombre / marqueur au sol
+  ctx.fillStyle = "rgba(20,10,30,0.5)";
+  ctx.beginPath(); ctx.ellipse(0, 12, 19, 7, 0, 0, Math.PI * 2); ctx.fill();
+  ctx.strokeStyle = "rgba(255,179,71,0.6)";
+  ctx.lineWidth = 2;
+  ctx.beginPath(); ctx.ellipse(0, 12, 21, 8.5, 0, 0, Math.PI * 2); ctx.stroke();
+  // assiette
+  ctx.fillStyle = "#f6ead2";
+  ctx.beginPath(); ctx.arc(0, 0, 17, 0, Math.PI * 2); ctx.fill();
+  ctx.strokeStyle = "#ffb347"; ctx.lineWidth = 3;
+  ctx.beginPath(); ctx.arc(0, 0, 17, 0, Math.PI * 2); ctx.stroke();
+  ctx.strokeStyle = "rgba(90,50,20,0.35)"; ctx.lineWidth = 1;
+  ctx.beginPath(); ctx.arc(0, 0, 13, 0, Math.PI * 2); ctx.stroke();
+  // pilon de poulet
+  ctx.save();
+  ctx.rotate(-0.55);
+  ctx.strokeStyle = "#fff6e0"; ctx.lineWidth = 4; ctx.lineCap = "round";
+  ctx.beginPath(); ctx.moveTo(2, 0); ctx.lineTo(11, 0); ctx.stroke();
+  ctx.fillStyle = "#fff6e0";
+  ctx.beginPath(); ctx.arc(11.5, -2.4, 2.6, 0, Math.PI * 2); ctx.fill();
+  ctx.beginPath(); ctx.arc(11.5, 2.4, 2.6, 0, Math.PI * 2); ctx.fill();
+  ctx.fillStyle = "#d97a2b";
+  ctx.beginPath(); ctx.ellipse(-4, 0, 9, 7, 0, 0, Math.PI * 2); ctx.fill();
+  ctx.strokeStyle = "#7a3a10"; ctx.lineWidth = 1.5; ctx.stroke();
+  ctx.fillStyle = "#ffb347";
+  ctx.beginPath(); ctx.ellipse(-5.5, -2, 4.5, 2.6, -0.3, 0, Math.PI * 2); ctx.fill();
+  ctx.restore();
+  drawSparkle(11, -12, 3 + pul * 1.2, "#ffd45e");
+  ctx.restore();
+}
+
+function fxDrawPickupGlow() {
+  const t = fxState.t;
+  const reduced = !!fxReduced();
+  const hasGolden = typeof goldenBatteries !== "undefined" && goldenBatteries && goldenBatteries.length > 0;
+  const hasMega = typeof megaItem !== "undefined" && !!megaItem;
+  if (!hasGolden && !hasMega) return;
+  ctx.save();
+  if (!reduced) {
+    // halos lumineux animés (désactivés en mode réduit)
+    ctx.save();
+    ctx.globalCompositeOperation = "lighter";
+    if (hasGolden) {
+      for (let i = 0; i < goldenBatteries.length; i++) {
+        const b = goldenBatteries[i];
+        if (!b) continue;
+        const pul = 0.5 + 0.5 * Math.sin(t * 4.2 + i * 1.7 + b.x * 0.01);
+        const s = 58 + pul * 18;
+        ctx.globalAlpha = 0.55 + 0.3 * pul;
+        ctx.drawImage(fxGlowSprite(FX_GOLD), b.x - s / 2, b.y - s / 2, s, s);
+      }
+    }
+    if (hasMega) {
+      const pul = 0.5 + 0.5 * Math.sin(t * 3.4 + 1.1);
+      const s = 74 + pul * 22;
+      ctx.globalAlpha = 0.5 + 0.3 * pul;
+      ctx.drawImage(fxGlowSprite(FX_ORANGE), megaItem.x - s / 2, megaItem.y - s / 2, s, s);
+    }
+    ctx.restore();
+  }
+  // icônes lisibles dans tous les cas (y compris effets réduits)
+  if (hasGolden) {
     for (let i = 0; i < goldenBatteries.length; i++) {
       const b = goldenBatteries[i];
-      const pul = 0.5 + 0.5 * Math.sin(t * 4.2 + i * 1.7 + b.x * 0.01);
-      const s = 58 + pul * 18;
-      ctx.globalAlpha = 0.55 + 0.3 * pul;
-      ctx.drawImage(fxGlowSprite(FX_GOLD), b.x - s / 2, b.y - s / 2, s, s);
+      if (!b) continue;
+      const pul = reduced ? 0.4 : (0.5 + 0.5 * Math.sin(t * 4.2 + i * 1.7 + b.x * 0.01));
+      drawGoldenBatteryIcon(b.x, b.y, pul);
     }
   }
-  if (typeof megaItem !== "undefined" && megaItem) {
-    const pul = 0.5 + 0.5 * Math.sin(t * 3.4 + 1.1);
-    const s = 74 + pul * 22;
-    ctx.globalAlpha = 0.5 + 0.3 * pul;
-    ctx.drawImage(fxGlowSprite(FX_ORANGE), megaItem.x - s / 2, megaItem.y - s / 2, s, s);
+  if (hasMega) {
+    const pul = reduced ? 0.4 : (0.5 + 0.5 * Math.sin(t * 3.4 + 1.1));
+    drawMegaCookingIcon(megaItem.x, megaItem.y, pul);
   }
   ctx.restore();
 }
@@ -914,6 +1418,24 @@ function fxDrawScreen() {
       ctx.fillRect(0, 0, w, h);
     }
   }
+  // éclair de lumière : flash plein écran doré/blanc (version atténuée si effets réduits)
+  if (flashScreenT > 0.01) {
+    const fk = clamp(flashScreenT, 0, 1);
+    if (!fxReduced()) {
+      const a = fk * fk;
+      ctx.fillStyle = `rgba(255,246,214,${0.42 * a})`;
+      ctx.fillRect(0, 0, w, h);
+      fxScreenVignette(w, h, "#ffd45e", a * 0.5, 0.3, 0.85);
+      ctx.strokeStyle = `rgba(255,255,255,${0.65 * fk})`;
+      ctx.lineWidth = 4;
+      ctx.strokeRect(2, 2, w - 4, h - 4);
+    } else {
+      // mode réduit : simple liseré doré doux, sans flash plein écran
+      ctx.strokeStyle = `rgba(255,220,130,${0.4 * fk})`;
+      ctx.lineWidth = 4;
+      ctx.strokeRect(2, 2, w - 4, h - 4);
+    }
+  }
   ctx.restore();
 }
 
@@ -1010,11 +1532,15 @@ function drawProximity() {
   const prox = 1 - clamp((me.ghostDist || PROX_MAX) / PROX_MAX, 0, 1);
   if (prox <= 0.02) return;
   const pulse = 0.85 + 0.15 * Math.sin(ghostWob * 3);
-  const g = ctx.createRadialGradient(WORLD_W / 2, WORLD_H / 2, 140, WORLD_W / 2, WORLD_H / 2, 520);
+  // taille adaptée au monde courant (aucune hypothèse 1600×1000)
+  const cx = WORLD_W / 2, cy = WORLD_H / 2;
+  const inner = Math.min(WORLD_W, WORLD_H) * 0.14;
+  const outer = Math.hypot(WORLD_W, WORLD_H) * 0.58;
+  const g = ctx.createRadialGradient(cx, cy, inner, cx, cy, outer);
   g.addColorStop(0, "rgba(255,0,60,0)");
   g.addColorStop(1, `rgba(255,0,60,${0.4 * prox * pulse})`);
   ctx.fillStyle = g;
-  ctx.fillRect(WORLD_W / 2 - 700, WORLD_H / 2 - 520, 1400, 1040);
+  ctx.fillRect(0, 0, WORLD_W, WORLD_H);
 }
 
 function drawEffects(dt) {
@@ -1061,16 +1587,143 @@ function drawEffects(dt) {
   }
 }
 
+/* ---------------- Éclair de lumière : faisceau + halo de révélation ---------------- */
+function drawLightningBeacon(x, y) {
+  const reduced = !!fxReduced();
+  const dur = (typeof LIGHT_FLASH_REVEAL === "number" && LIGHT_FLASH_REVEAL > 0) ? LIGHT_FLASH_REVEAL : 1.4;
+  const k = clamp(flashBeaconT / dur, 0, 1);
+  const t = fxState.t;
+  const top = 0, bottom = y;
+  ctx.save();
+  ctx.globalCompositeOperation = "lighter";
+  // colonne de lumière verticale entre le haut du manoir et le fantôme
+  const flick = reduced ? 1 : (0.78 + 0.22 * Math.sin(t * 43 + x * 0.07));
+  const beamW = reduced ? 26 : 34 + 10 * flick;
+  const grad = ctx.createLinearGradient(x - beamW, 0, x + beamW, 0);
+  grad.addColorStop(0, "rgba(255,236,170,0)");
+  grad.addColorStop(0.5, `rgba(255,244,200,${(reduced ? 0.26 : 0.42) * k})`);
+  grad.addColorStop(1, "rgba(255,236,170,0)");
+  ctx.fillStyle = grad;
+  if (bottom > top) ctx.fillRect(x - beamW, top, beamW * 2, bottom - top);
+  // éclair zigzagant (statique en mode réduit)
+  ctx.strokeStyle = `rgba(255,250,220,${0.85 * k})`;
+  ctx.lineWidth = reduced ? 3 : 4.5;
+  ctx.lineJoin = "round";
+  ctx.lineCap = "round";
+  ctx.beginPath();
+  ctx.moveTo(x, top);
+  const segs = 9;
+  const frame = reduced ? 0 : Math.floor(t * 30);
+  for (let i = 1; i <= segs; i++) {
+    const f = i / segs;
+    const ny = top + (bottom - top) * f;
+    const amp = (1 - f * 0.55) * (reduced ? 8 : 20);
+    const seed = Math.sin(i * 12.9898 + frame * 78.233 + x * 0.13) * 43758.5453;
+    const rnd = seed - Math.floor(seed);
+    ctx.lineTo(x + (rnd - 0.5) * 2 * amp, ny);
+  }
+  ctx.stroke();
+  // halo au point d'impact
+  const R = reduced ? 70 : 96;
+  const g2 = ctx.createRadialGradient(x, y, 4, x, y, R);
+  g2.addColorStop(0, `rgba(255,246,216,${0.6 * k})`);
+  g2.addColorStop(0.4, `rgba(255,212,94,${0.28 * k})`);
+  g2.addColorStop(1, "rgba(255,212,94,0)");
+  ctx.fillStyle = g2;
+  ctx.beginPath(); ctx.arc(x, y, R, 0, Math.PI * 2); ctx.fill();
+  // anneau au sol (diamètre fixe en mode réduit)
+  const ringR = reduced ? 44 : 40 + (1 - k) * 18;
+  ctx.strokeStyle = `rgba(255,236,170,${0.75 * k})`;
+  ctx.lineWidth = reduced ? 2.5 : 4;
+  ctx.beginPath(); ctx.ellipse(x, y + 10, ringR, ringR * 0.55, 0, 0, Math.PI * 2); ctx.stroke();
+  ctx.restore();
+}
+
+function drawRevealHighlight(x, y) {
+  const reduced = !!fxReduced();
+  const t = fxState.t;
+  const pulse = reduced ? 0.75 : (0.65 + 0.35 * Math.sin(t * 9));
+  const col = flashBeaconT > 0 ? "255,236,170" : "255,212,94";
+  ctx.save();
+  ctx.globalCompositeOperation = "lighter";
+  const R = 62 + (reduced ? 0 : pulse * 10);
+  const g = ctx.createRadialGradient(x, y, 6, x, y, R);
+  g.addColorStop(0, `rgba(${col},${0.34 * pulse})`);
+  g.addColorStop(1, `rgba(${col},0)`);
+  ctx.fillStyle = g;
+  ctx.beginPath(); ctx.arc(x, y, R, 0, Math.PI * 2); ctx.fill();
+  // anneau principal pulsant
+  ctx.strokeStyle = `rgba(${col},${0.55 + 0.35 * pulse})`;
+  ctx.lineWidth = reduced ? 2.5 : 3.5;
+  ctx.beginPath(); ctx.arc(x, y + 2, 34 + (reduced ? 0 : pulse * 6), 0, Math.PI * 2); ctx.stroke();
+  // anneau secondaire en pointillés
+  ctx.strokeStyle = `rgba(255,246,216,${0.55 * pulse})`;
+  ctx.lineWidth = 1.5;
+  ctx.setLineDash([10, 8]);
+  ctx.lineDashOffset = reduced ? 0 : -t * 40;
+  ctx.beginPath(); ctx.arc(x, y + 2, 46 + (reduced ? 0 : pulse * 6), 0, Math.PI * 2); ctx.stroke();
+  ctx.setLineDash([]);
+  ctx.restore();
+}
+
+/* Position rendue du fantôme selon le point de vue (soi-même, ou position révélée) */
+function getGhostRenderPos() {
+  const me = players[myId];
+  const gp = ghostId ? players[ghostId] : null;
+  if (me && me.role === "ghost" && gp) return { x: gp.rx, y: gp.ry };
+  if (ghostVisible) return { x: ghostRX, y: ghostRY };
+  if (gp && gp.role === "ghost") return { x: gp.rx, y: gp.ry };
+  return null;
+}
+
+/* Hôte : reflète l'état autoritaire du fantôme dans les globals de rendu, comme applyWorld côté invité.
+   Indispensable quand l'hôte est Traqueur (applyWorld ne tourne jamais chez lui). */
+function syncHostGhostVisibility() {
+  if (!isHost) return;
+  const gp = ghostId ? players[ghostId] : null;
+  const visible = !!gp && (revealedT > 0 || lightFlashReveal > 0 || (gp.dashT || 0) > 0);
+  const prevVisible = ghostVisible;
+  ghostVisible = visible;
+  ghostDashing = !!(gp && (gp.dashT || 0) > 0);
+  ghostCharging = !!(gp && gp.charging);
+  ghostMega = !!(gp && (gp.megaT || 0) > 0);
+  if (gp && visible) {
+    ghostX = gp.x;
+    ghostY = gp.y;
+    if (!prevVisible) { ghostRX = ghostX; ghostRY = ghostY; }
+  }
+}
+
+/* Filet de sécurité : si WORLD_W/H ont changé (carte) et que scale/offX/offY sont périmés,
+   on recalcule la vue via resize() (global, non redéfini ici). */
+function ensureView() {
+  if (typeof running !== "undefined" && !running) return;
+  const w = fxViewW, h = fxViewH;
+  if (!(w > 0 && h > 0)) { resize(); return; }
+  const s = Math.min(w / WORLD_W, h / WORLD_H);
+  const ox = (w - WORLD_W * s) / 2;
+  const oy = (h - WORLD_H * s) / 2;
+  if (Math.abs(scale - s) > 1e-4 * Math.max(1, s) || Math.abs(offX - ox) > 0.5 || Math.abs(offY - oy) > 0.5) {
+    resize();
+  }
+}
+
 function interpolate(dt) {
+  ensureView();
+  if (isHost) syncHostGhostVisibility();
   for (const id in players) {
     const p = players[id];
     if (p.role === "ghost" || p.isSelf) { p.rx = p.x; p.ry = p.y; }
     else { p.rx = lerp(p.rx, p.x, dt, 12); p.ry = lerp(p.ry, p.y, dt, 12); }
   }
-  if (!isHost) { ghostRX = lerp(ghostRX, ghostX, dt, 12); ghostRY = lerp(ghostRY, ghostY, dt, 12); }
+  // hôte comme invité : la position révélée du fantôme est lissée vers sa cible
+  ghostRX = lerp(ghostRX, ghostX, dt, 12);
+  ghostRY = lerp(ghostRY, ghostY, dt, 12);
 }
 
 function render(dt) {
+  ensureView();
+  if (isHost) syncHostGhostVisibility();
   fxUpdate(dt);
   ctx.clearRect(0, 0, canvas.width, canvas.height);
   ctx.save();
@@ -1078,15 +1731,26 @@ function render(dt) {
   ctx.scale(scale, scale);
   drawMansion();
   const me = players[myId];
-  const isGhostView = me && me.role === "ghost";
+  const isGhostView = !!(me && me.role === "ghost");
   fxDrawAmbient();
   fxDrawPickupGlow();
   for (const id in players) { const p = players[id]; if (p.role === "tracker") drawTracker(p); }
   fxDrawBeams();
   fxDrawAfterimages();
+  // révélation : faisceau d'éclair + halo autour du fantôme (lisible aussi en effets réduits)
+  const ghostPos = getGhostRenderPos();
+  const gpSelf = isGhostView ? players[ghostId] : null;
+  const ghostDrawn = isGhostView ? !!gpSelf : !!(ghostVisible && phase === "playing");
+  // Vue du fantôme lui-même : halo uniquement si une révélation, un éclair ou un dash est actif
+  const selfRevealed = !isGhostView ||
+    flashBeaconT > 0 || ghostVisible || revealedT > 0 || lightFlashReveal > 0 ||
+    !!(gpSelf && (gpSelf.dashT || 0) > 0);
+  if (phase === "playing" && ghostDrawn && ghostPos && selfRevealed) {
+    if (flashBeaconT > 0) drawLightningBeacon(ghostPos.x, ghostPos.y);
+    drawRevealHighlight(ghostPos.x, ghostPos.y);
+  }
   if (isGhostView) {
-    const gp = players[ghostId];
-    if (gp) { if (gp.charging) drawChargeRing(gp); drawGhostEntity(gp.rx, gp.ry); }
+    if (gpSelf) { if (gpSelf.charging) drawChargeRing(gpSelf); drawGhostEntity(gpSelf.rx, gpSelf.ry); }
   } else if (ghostVisible && phase === "playing") {
     drawGhostEntity(ghostRX, ghostRY);
   }

@@ -8,8 +8,30 @@
 let waitTimer = 0;
 let lastControls = "";
 
+// Réfs UI audio / carte (IDs propres à input.js, absents de config.js).
+const audioUi = {
+  muteBtn: document.getElementById("muteBtn"),
+  lobbyMuteBtn: document.getElementById("lobbyMuteBtn"),
+  lobbyVol: document.getElementById("lobbyVol"),
+  lobbyVolVal: document.getElementById("lobbyVolVal"),
+  volSlider: document.getElementById("volSlider"),
+};
+const mapUi = {
+  field: document.getElementById("mapField"),
+  select: document.getElementById("mapSelect"),
+  waitMap: document.getElementById("waitMap"),
+};
+
+// Vrai si l'événement clavier provient d'un champ éditable ou d'un contrôle de formulaire
+// (pseudo, code, slider de volume, select de carte…) : on ne doit alors ni journaliser la touche
+// dans `pressed`, ni bloquer Espace (sinon impossible de taper un espace dans le pseudo).
+function isEditableTarget(target) {
+  return !!(target && typeof target.closest === "function" && target.closest("input, textarea, select, [contenteditable]"));
+}
+
 function bindInput() {
   window.addEventListener("keydown", (e) => {
+    if (isEditableTarget(e.target)) return;
     pressed.add(e.code);
     const me = players[myId];
     if (e.code === "Space") { e.preventDefault(); if (me && me.role === "ghost") wantDash = true; }
@@ -424,6 +446,7 @@ function updateOverlays() {
       waitTitle.textContent = "Salon";
       waitMsg.textContent = "En attente que l'hôte lance la partie… (bouton « 🔄 Changer de rôle » disponible)";
     }
+    syncMapUI();
     renderWaitList();
   }
   if (phase === "over") renderGameOver();
@@ -458,6 +481,168 @@ function renderControlsHint(me) {
   if (html !== lastControls) { lastControls = html; controlsBody.innerHTML = html; }
 }
 
+/* ---------------- Audio : volume + sourdine (lobby & HUD) ---------------- */
+function hasAudioApi() {
+  return typeof GMAudio !== "undefined" && !!GMAudio;
+}
+function audioState() {
+  let isMutedNow = !!muted;
+  let vol = 1;
+  if (hasAudioApi()) {
+    try { if (typeof GMAudio.isMuted === "function") isMutedNow = !!GMAudio.isMuted(); } catch (e) {}
+    try {
+      if (typeof GMAudio.getVolume === "function") {
+        const v = Number(GMAudio.getVolume());
+        if (isFinite(v)) vol = clamp(v, 0, 1);
+      }
+    } catch (e) {}
+  }
+  const pct = Math.round(vol * 100);
+  return { muted: isMutedNow, vol: pct / 100, pct: pct };
+}
+
+// Reflète l'état audio (GMAudio) dans les deux boutons mute, les deux sliders et les libellés.
+function syncAudioUI() {
+  const st = audioState();
+  muted = st.muted; // miroir du global historique (beep() dans config.js)
+  const icon = st.muted ? "🔇" : "🔊";
+  const label = st.muted ? "Réactiver le son" : "Couper le son";
+  [audioUi.muteBtn, audioUi.lobbyMuteBtn].forEach((btn) => {
+    if (!btn) return;
+    btn.textContent = icon;
+    btn.setAttribute("aria-pressed", st.muted ? "true" : "false");
+    btn.setAttribute("aria-label", label);
+    btn.title = label;
+    btn.classList.toggle("muted", st.muted);
+  });
+  [audioUi.lobbyVol, audioUi.volSlider].forEach((sl) => {
+    if (!sl) return;
+    if (Number(sl.value) !== st.pct) sl.value = String(st.pct);
+    sl.style.setProperty("--vol-pct", st.pct + "%");
+    sl.setAttribute("aria-valuetext", st.pct + " %");
+    sl.classList.toggle("is-muted", st.muted || st.pct === 0);
+  });
+  if (audioUi.lobbyVolVal) audioUi.lobbyVolVal.textContent = st.pct + " %";
+}
+
+function toggleAudioMuted() {
+  const api = hasAudioApi();
+  const wantMuted = api
+    ? !(typeof GMAudio.isMuted === "function" ? GMAudio.isMuted() : muted)
+    : !muted;
+  if (api && typeof GMAudio.setMuted === "function") { try { GMAudio.setMuted(wantMuted); } catch (e) {} }
+  muted = wantMuted;
+  syncAudioUI();
+  if (api && !wantMuted) {
+    try { if (typeof GMAudio.unlock === "function") GMAudio.unlock(); } catch (e) {}
+    try { if (typeof GMAudio.playSfx === "function") GMAudio.playSfx("uiClick"); } catch (e) {}
+  }
+}
+
+function onVolumeInput(sl) {
+  if (!sl) return;
+  const pct = clamp(Number(sl.value) || 0, 0, 100);
+  const v = pct / 100;
+  if (hasAudioApi()) {
+    // Bouger le slider est un geste utilisateur : on déverrouille l'audio (musique du lobby comprise).
+    try { if (typeof GMAudio.unlock === "function") GMAudio.unlock(); } catch (e) {}
+    try { if (typeof GMAudio.setVolume === "function") GMAudio.setVolume(v); } catch (e) {}
+    let wasMuted = false;
+    try { wasMuted = typeof GMAudio.isMuted === "function" && !!GMAudio.isMuted(); } catch (e) {}
+    if (wasMuted && v > 0) {
+      // Monter le volume alors qu'on est en sourdine : réactivation automatique.
+      try { if (typeof GMAudio.setMuted === "function") GMAudio.setMuted(false); } catch (e) {}
+      muted = false;
+    }
+  }
+  syncAudioUI();
+}
+
+/* ---------------- Carte : sélecteur lobby + nom dans l'overlay d'attente ---------------- */
+function mapDefs() {
+  return (typeof MAP_DEFS !== "undefined" && MAP_DEFS) ? MAP_DEFS : null;
+}
+function currentMapId() {
+  try {
+    if (typeof getSelectedMapId === "function") {
+      const id = getSelectedMapId();
+      if (id) return String(id);
+    }
+  } catch (e) {}
+  try {
+    if (typeof ACTIVE_MAP !== "undefined" && ACTIVE_MAP && ACTIVE_MAP.id) return String(ACTIVE_MAP.id);
+  } catch (e) {}
+  const defs = mapDefs();
+  if (defs) {
+    const k = Object.keys(defs)[0];
+    if (k) return String((defs[k] && defs[k].id) || k);
+  }
+  return "";
+}
+function currentMapName() {
+  try {
+    if (typeof ACTIVE_MAP !== "undefined" && ACTIVE_MAP && ACTIVE_MAP.name) return ACTIVE_MAP.name;
+  } catch (e) {}
+  const defs = mapDefs();
+  if (defs) {
+    const id = (mapUi.select && mapUi.select.value) || currentMapId();
+    const m = defs[id];
+    if (m && m.name) return m.name;
+  }
+  return "";
+}
+function populateMapSelect() {
+  const sel = mapUi.select;
+  if (!sel) return;
+  const defs = mapDefs();
+  const ids = defs ? Object.keys(defs) : [];
+  if (!ids.length) { if (mapUi.field) mapUi.field.classList.add("hidden"); return; }
+  sel.innerHTML = "";
+  ids.forEach((key) => {
+    const m = defs[key] || {};
+    const opt = document.createElement("option");
+    opt.value = (m.id != null ? m.id : key);
+    opt.textContent = m.name || opt.value;
+    sel.appendChild(opt);
+  });
+  const cur = currentMapId();
+  let found = false;
+  for (let i = 0; i < sel.options.length; i++) if (sel.options[i].value === cur) { found = true; break; }
+  sel.value = found ? cur : sel.options[0].value;
+  if (mapUi.field) mapUi.field.classList.remove("hidden");
+}
+let lastWaitMapName = null;
+function syncMapUI() {
+  const name = currentMapName() || "—";
+  if (mapUi.waitMap && name !== lastWaitMapName) {
+    lastWaitMapName = name;
+    mapUi.waitMap.textContent = "Carte : " + name;
+  }
+  const sel = mapUi.select;
+  if (sel && sel.options.length) {
+    const id = currentMapId();
+    if (id && sel.value !== id) {
+      for (let i = 0; i < sel.options.length; i++) {
+        if (sel.options[i].value === id) { sel.value = id; break; }
+      }
+    }
+  }
+}
+function onMapSelectChange() {
+  const sel = mapUi.select;
+  if (!sel) return;
+  const id = sel.value;
+  if (!id) return;
+  let ok = true;
+  if (typeof hostSelectMap === "function") {
+    try { if (hostSelectMap(id) === false) ok = false; } catch (e) { ok = false; }
+  } else if (typeof setActiveMap === "function") {
+    try { if (setActiveMap(id) === false) ok = false; } catch (e) { ok = false; }
+  }
+  if (!ok) showToast("Impossible de sélectionner cette carte.");
+  syncMapUI();
+}
+
 /* ---------------- Init ---------------- */
 function init() {
   bindInput();
@@ -465,12 +650,21 @@ function init() {
   joinBtn.addEventListener("click", joinRoom);
   codeInput.addEventListener("keydown", (e) => { if (e.key === "Enter") joinRoom(); });
   nameInput.addEventListener("keydown", (e) => { if (e.key === "Enter") createBtn.click(); });
-  muteBtn.addEventListener("click", () => {
-    muted = !muted;
-    muteBtn.textContent = muted ? "🔇" : "🔊";
-    muteBtn.setAttribute("aria-pressed", muted ? "true" : "false");
-    if (typeof GMAudio !== "undefined" && GMAudio) { GMAudio.setMuted(muted); if (!muted) GMAudio.playSfx("uiClick"); }
+  // Audio : boutons mute (lobby + HUD) et sliders de volume synchronisés.
+  [audioUi.muteBtn, audioUi.lobbyMuteBtn].forEach((btn) => {
+    if (btn) btn.addEventListener("click", toggleAudioMuted);
   });
+  [audioUi.lobbyVol, audioUi.volSlider].forEach((sl) => {
+    if (sl) sl.addEventListener("input", () => onVolumeInput(sl));
+  });
+  if (typeof GMAudio !== "undefined" && GMAudio) {
+    try { if (typeof GMAudio.syncGame === "function") GMAudio.syncGame(); } catch (e) {}
+  }
+  syncAudioUI();
+  // Carte : peuplement du sélecteur depuis MAP_DEFS + changement d'hôte.
+  populateMapSelect();
+  if (mapUi.select) mapUi.select.addEventListener("change", onMapSelectChange);
+  syncMapUI();
   leaveBtn.addEventListener("click", backToLobby);
   startBtn.addEventListener("click", () => { if (isHost) startMatch(); });
   rematchBtn.addEventListener("click", () => { if (isHost) startMatch(); else if (conn) conn.send({ type: "rematchRequest" }); });

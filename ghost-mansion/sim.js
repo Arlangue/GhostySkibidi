@@ -170,8 +170,8 @@ function updateMegaCooking(dt) {
   onMegaPickupEvent(ev);
 }
 function onMegaSpawnEvent(ev) {
-  popups.push({ x: ev.x, y: ev.y, text: "🍗 Mega Cooking !", life: 1.6, color: "#ffb347" });
-  sfxMegaSpawn();
+  // Aucune annonce (popup / son / toast) quand le Mega Cooking apparaît sur la carte :
+  // seul le ramassage (onMegaPickupEvent) déclenche un retour visuel et sonore.
 }
 function onMegaPickupEvent(ev) {
   const p = players[ev.id];
@@ -369,13 +369,15 @@ function worldSnapshot() {
     hp: t.hp == null ? TRACKER_MAX_HP : t.hp, goldT: t.goldT || 0, megaT: t.megaT || 0,
   }));
   return {
-    phase, timeLeft, ghost, trackers, ghostName, ghostId, epoch: posEpoch,
+    phase, mapId: ACTIVE_MAP.id, timeLeft, ghost, trackers, ghostName, ghostId, epoch: posEpoch,
     golden: goldenBatteries.map((b) => ({ id: b.id, x: b.x, y: b.y })),
     mega: megaItem ? { x: megaItem.x, y: megaItem.y } : null,
   };
 }
 
 function applyWorld(d) {
+  // Carte de l'hôte prioritaire : basculer avant d'appliquer positions et spawns.
+  if (d.mapId) applyMapFromHost(d.mapId);
   phase = d.phase; timeLeft = d.timeLeft;
   ghostHealth = d.ghost.health; ghostMaxHealth = d.ghost.maxHealth;
   const prevVisible = ghostVisible;
@@ -429,6 +431,9 @@ function applyWorld(d) {
 
 /* ----- Lancer / relancer la partie ----- */
 function startMatch() {
+  // La carte sélectionnée par l'hôte est appliquée avant de placer les joueurs et les objets.
+  setActiveMap(getSelectedMapId());
+  if (typeof resize === "function") resize();
   ghostHealth = ghostMaxHealth = GHOST_HP;
   timeLeft = MATCH_TIME; revealedT = 0;
   lightFlashReveal = 0; lightFlashCd = rand(LIGHT_FLASH_MIN, LIGHT_FLASH_MAX);

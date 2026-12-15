@@ -8,6 +8,7 @@
      GMAudio.updateTension({...})     // alias partiel de setMusicState
      GMAudio.playSfx(name, opts)      // effets ponctuels (alias tolérants)
      GMAudio.setMuted(bool) / toggleMute() / isMuted()
+     GMAudio.setVolume(v) / getVolume() // volume général 0..1 (persisté)
      GMAudio.setVortexCharge(level)   // 0..1 : tonalité de charge continue
      GMAudio.stopAll()
      GMAudio.syncGame()               // lit l'état global du jeu (appelé par la boucle + timer)
@@ -19,11 +20,15 @@
   const LOOKAHEAD = 0.14;
   const TICK_MS = 30;
   const MASTER_LEVEL = 0.88;
+  const MIN_GAIN = 0.0001;            // plancher (0 absolu interdit pour les rampes exponentielles)
+  const STORAGE_KEY_VOL = "gm_audio_vol_v1";
+  const STORAGE_KEY_MUTED = "gm_audio_muted_v1";
 
   let ctx = null, master = null, comp = null, mixBus = null, musicBus = null, sfxBus = null;
   let reverb = null, reverbGain = null, noiseBuf = null, heartBus = null, sfxWet = null;
   let tickId = null, syncId = null;
   let muteState = false, hiddenSuspended = false;
+  let volume = 1;                     // volume général 0..1 (indépendant du mute)
   let modeKey = "stopped";
   let nextHeart = 0;
   let finaleRamp = 0, finaleEntered = 0, wasFinale = false;
@@ -367,13 +372,60 @@
     return buf;
   }
 
+  /* ---------------- Volume / mute (état + persistance) ---------------- */
+  // Gain cible unique pour master : mute → plancher, sinon MASTER_LEVEL × volume (plancher si volume 0).
+  function targetGain() {
+    if (muteState) return MIN_GAIN;
+    return Math.max(MIN_GAIN, MASTER_LEVEL * volume);
+  }
+  function applyMasterGain(rampSec) {
+    if (!ctx || !master) return;
+    const t = ctx.currentTime;
+    try {
+      master.gain.cancelScheduledValues(t);
+      master.gain.setValueAtTime(Math.max(MIN_GAIN, master.gain.value), t);
+      master.gain.linearRampToValueAtTime(targetGain(), t + (rampSec == null ? 0.05 : rampSec));
+    } catch (e) {}
+  }
+  function loadAudioPrefs() {
+    try {
+      if (typeof localStorage === "undefined") return;
+      const sv = localStorage.getItem(STORAGE_KEY_VOL);
+      if (sv !== null && sv !== "") {
+        const n = parseFloat(sv);
+        if (isFinite(n)) volume = clamp(n, 0, 1);
+      }
+      const sm = localStorage.getItem(STORAGE_KEY_MUTED);
+      if (sm === "1" || sm === "true") muteState = true;
+      else if (sm === "0" || sm === "false") muteState = false;
+    } catch (e) {}
+    syncGlobalMuted();
+  }
+  function saveVolume() {
+    try { if (typeof localStorage !== "undefined") localStorage.setItem(STORAGE_KEY_VOL, String(Math.round(volume * 1000) / 1000)); } catch (e) {}
+  }
+  function saveMuted() {
+    try { if (typeof localStorage !== "undefined") localStorage.setItem(STORAGE_KEY_MUTED, muteState ? "1" : "0"); } catch (e) {}
+  }
+  function setVolume(v) {
+    if (v === null || v === undefined || v === "") return volume;
+    const n = Number(v);
+    if (!isFinite(n)) return volume;
+    volume = clamp(n, 0, 1);
+    saveVolume();
+    applyMasterGain(0.05);
+    return volume;
+  }
+  function getVolume() { return volume; }
+
   function buildGraph() {
     const AC = window.AudioContext || window.webkitAudioContext;
     if (!AC) return;
     try { ctx = new AC({ latencyHint: "interactive" }); } catch (e) { ctx = null; return; }
     try { if (typeof muted !== "undefined" && muted) muteState = true; } catch (e) {}
+    syncGlobalMuted();
 
-    master = ctx.createGain(); master.gain.value = muteState ? 0.0001 : MASTER_LEVEL;
+    master = ctx.createGain(); master.gain.value = targetGain();
     comp = ctx.createDynamicsCompressor();
     comp.threshold.value = -12; comp.knee.value = 18; comp.ratio.value = 4.5;
     comp.attack.value = 0.004; comp.release.value = 0.22;
@@ -1070,15 +1122,10 @@
   }
   function setMuted(v) {
     v = !!v;
-    if (v === muteState) { syncGlobalMuted(); return; }
-    muteState = v; syncGlobalMuted();
+    if (v === muteState) { syncGlobalMuted(); saveMuted(); return; }
+    muteState = v; syncGlobalMuted(); saveMuted();
     if (!ctx) return;
-    const t = ctx.currentTime;
-    try {
-      master.gain.cancelScheduledValues(t);
-      master.gain.setValueAtTime(Math.max(0.0001, master.gain.value), t);
-      master.gain.linearRampToValueAtTime(muteState ? 0.0001 : MASTER_LEVEL, t + 0.12);
-    } catch (e) {}
+    applyMasterGain(0.12);
     if (muteState) {
       if (chargeTone) stopChargeTone(0.03);
       later(function () { if (muteState && ctx && ctx.state === "running") { try { const p = ctx.suspend(); if (p && p.catch) p.catch(function () {}); } catch (e) {} } }, 200);
@@ -1204,7 +1251,8 @@
 
   function getState() {
     return {
-      unlocked: !!ctx, ctxState: ctx ? ctx.state : "none", muted: muteState, mode: modeKey,
+      unlocked: !!ctx, ctxState: ctx ? ctx.state : "none", muted: muteState, volume: volume,
+      targetGain: targetGain(), mode: modeKey,
       tracks: activeList.map(function (tr) { return tr.key; }), zombies: zombies.size, timers: timers.size,
       layers: { tension: layers.tension, pulse: layers.pulse, perc: layers.perc, diss: layers.diss, heart: layers.heart, heartRate: layers.heartRate },
       finaleRamp: finaleRamp, charging: !!chargeTone, state: Object.assign({}, state)
@@ -1220,8 +1268,11 @@
     updateTension: function (o) { setMusicState(o || {}); },
     playSfx: playSfx, sfx: playSfx, playStinger: playStinger, playTone: playTone,
     setMuted: setMuted, toggleMute: toggleMute, isMuted: isMuted, setMutedState: function (v) { setMuted(v); },
+    setVolume: setVolume, getVolume: getVolume,
     stopAll: stopAll, setVortexCharge: setVortexCharge, syncGame: syncGame, getState: getState
   };
+  // Préférences chargées avant toute création du graphe audio (unlock différé au premier geste).
+  loadAudioPrefs();
   if (typeof window !== "undefined") {
     window.GMAudio = GM;
     const onGesture = function () { try { unlock(); } catch (e) {} };

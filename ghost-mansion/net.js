@@ -27,6 +27,8 @@ function createRoom() {
   if (typeof Peer === "undefined") { setStatus("PeerJS n'a pas pu charger (vérifie ta connexion).", "error"); return; }
   myName = (nameInput.value.trim() || "Luigi").slice(0, 14);
   isHost = true; createAttempts = 0;
+  // La carte choisie dans le lobby devient la carte active de la salle (repli sur le manoir).
+  if (!setActiveMap(getSelectedMapId())) setActiveMap(DEFAULT_MAP_ID);
   setStatus("Création de la partie…");
   createBtn.disabled = true; joinBtn.disabled = true;
   spawnHost();
@@ -40,6 +42,7 @@ function spawnHost() {
   peer = makePeer(generateCode());
   peer.on("open", (id) => {
     myId = id; hostId = id; ghostId = id; ghostName = myName;
+    setActiveMap(getSelectedMapId());
     addSelfPlayer("ghost", null);
     phase = "room";
     enterGame(id);
@@ -98,7 +101,7 @@ function handleGuestData(c, d) {
     const n = (d.name || "Invité").toString().slice(0, 14);
     const sp = findRandomFreeSpot(140) || getTrackerSpawn(trackers.length, trackers.length + 1);
     players[c.peer] = makeTracker(c.peer, n, character, sp.x, sp.y);
-    c.send({ type: "welcome", youId: c.peer, role: "tracker", character, phase, ghostName, ghostId });
+    c.send({ type: "welcome", youId: c.peer, role: "tracker", character, phase, ghostName, ghostId, mapId: ACTIVE_MAP.id });
     c.send({ type: "world", ...worldSnapshot() });
     sfxJoin();
   } else if (d.type === "input") {
@@ -179,12 +182,16 @@ function joinRoom() {
 function handleHostData(d) {
   if (!d || typeof d !== "object") return;
   if (d.type === "welcome") {
+    // La carte de l'hôte fait foi : l'appliquer avant de créer le joueur local (spawns/obstacles).
+    if (d.mapId) applyMapFromHost(d.mapId);
     myId = d.youId;
     addSelfPlayer(d.role, d.character);
     ghostName = d.ghostName || "";
     if (d.ghostId) ghostId = d.ghostId;
     phase = d.phase || "room";
     enterGame(hostId);
+  } else if (d.type === "map") {
+    applyMapFromHost(d.mapId);
   } else if (d.type === "full") {
     showToast("Partie complète (4 Traqueurs max).");
     backToLobby();
@@ -278,4 +285,13 @@ function backToLobby() {
   closeSwapUI();
   ghostName = "";
   phase = "menu"; ghostId = null;
+  // Hygiène de carte : l'hôte garde sa sélection ; l'invité revient à la carte par défaut.
+  if (isHost) {
+    setActiveMap(getSelectedMapId());
+  } else {
+    selectedMapId = DEFAULT_MAP_ID;
+    setActiveMap(DEFAULT_MAP_ID);
+  }
+  // Resynchronise le sélecteur de carte du lobby avec la carte active/choisie.
+  if (typeof syncMapUI === "function") { try { syncMapUI(); } catch (e) {} }
 }

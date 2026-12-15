@@ -108,14 +108,99 @@ const MAP_DEFS = {
       ],
     },
   },
+  cave: {
+    id: "cave", name: "Cave Voûtée", w: 1800, h: 920, wall: 30,
+    obstacles: [
+      // Paroi ouest
+      { x: 120, y: 30, w: 300, h: 48, type: "shelf" },
+      { x: 30, y: 170, w: 48, h: 180, type: "shelf" },
+      { x: 260, y: 200, w: 150, h: 70, type: "table" },
+      { x: 520, y: 120, w: 56, h: 56, type: "crate" },
+      { x: 160, y: 500, w: 170, h: 70, type: "table" },
+      { x: 110, y: 700, w: 54, h: 54, type: "pillar" },
+      { x: 280, y: 790, w: 200, h: 60, type: "fireplace" },
+      { x: 480, y: 640, w: 56, h: 56, type: "crate" },
+      // Paroi est
+      { x: 1380, y: 30, w: 300, h: 48, type: "shelf" },
+      { x: 1722, y: 170, w: 48, h: 180, type: "shelf" },
+      { x: 1390, y: 200, w: 150, h: 70, type: "table" },
+      { x: 1224, y: 120, w: 56, h: 56, type: "crate" },
+      { x: 1470, y: 500, w: 170, h: 70, type: "table" },
+      { x: 1636, y: 700, w: 54, h: 54, type: "pillar" },
+      { x: 1320, y: 790, w: 200, h: 60, type: "fireplace" },
+      { x: 1264, y: 640, w: 56, h: 56, type: "crate" },
+      // Voûte centrale : colonnes, statues et tables
+      { x: 620, y: 300, w: 52, h: 52, type: "pillar" },
+      { x: 1128, y: 300, w: 52, h: 52, type: "pillar" },
+      { x: 620, y: 568, w: 52, h: 52, type: "pillar" },
+      { x: 1128, y: 568, w: 52, h: 52, type: "pillar" },
+      { x: 878, y: 30, w: 44, h: 44, type: "statue" },
+      { x: 878, y: 846, w: 44, h: 44, type: "statue" },
+      { x: 740, y: 140, w: 120, h: 44, type: "table" },
+      { x: 740, y: 736, w: 120, h: 44, type: "table" },
+    ],
+    spawns: {
+      ghost: { x: 900, y: 460 },
+      trackers: [{ x: 1220, y: 460 }, { x: 900, y: 700 }, { x: 580, y: 460 }, { x: 900, y: 220 }],
+      ring: { rx: 360, ry: 230 },
+    },
+    decor: {
+      rugs: [
+        { x: 690, y: 320, w: 420, h: 280, fill: "rgba(30,90,110,0.28)", stroke: "rgba(90,190,210,0.28)" },
+        { x: 200, y: 290, w: 280, h: 220, fill: "rgba(60,110,80,0.22)", stroke: "rgba(130,210,150,0.24)" },
+        { x: 1320, y: 290, w: 280, h: 220, fill: "rgba(60,110,80,0.22)", stroke: "rgba(130,210,150,0.24)" },
+        { x: 660, y: 640, w: 480, h: 120, fill: "rgba(110,70,40,0.24)", stroke: "rgba(210,150,90,0.24)" },
+      ],
+      torches: [
+        { x: 520, y: 15 }, { x: 1280, y: 15 }, { x: 520, y: 905 }, { x: 1280, y: 905 },
+        { x: 15, y: 300 }, { x: 15, y: 640 }, { x: 1785, y: 300 }, { x: 1785, y: 640 },
+      ],
+      beams: [
+        { x1: 560, x2: 760, x3: 1040, x4: 700 },
+        { x1: 1080, x2: 1220, x3: 1360, x4: 1140 },
+        { x1: 280, x2: 420, x3: 520, x4: 340 },
+      ],
+    },
+  },
 };
-let ACTIVE_MAP = MAP_DEFS.manoir;
+const DEFAULT_MAP_ID = "manoir";
+let selectedMapId = DEFAULT_MAP_ID;   // carte choisie par l'hôte (synchronisée aux invités)
+let ACTIVE_MAP = MAP_DEFS[DEFAULT_MAP_ID];
+function getMapDef(id) {
+  return (typeof id === "string" && Object.prototype.hasOwnProperty.call(MAP_DEFS, id)) ? MAP_DEFS[id] : null;
+}
 function setActiveMap(id) {
-  const m = MAP_DEFS[id];
+  const m = getMapDef(id);
   if (!m) return false;
   ACTIVE_MAP = m;
+  selectedMapId = id;
   WORLD_W = m.w; WORLD_H = m.h; WALL = m.wall;
   OBSTACLES = m.obstacles || [];
+  return true;
+}
+function getSelectedMapId() {
+  return getMapDef(selectedMapId) ? selectedMapId : DEFAULT_MAP_ID;
+}
+/* Choix de carte (hôte) : local avant la création du salon, diffusé ensuite aux invités. */
+function hostSelectMap(id) {
+  const m = getMapDef(id);
+  if (!m) return false;
+  // En salon/partie, seul l'hôte peut changer de carte (un invité ne doit pas désynchroniser la salle).
+  if (phase !== "menu" && !isHost) return false;
+  selectedMapId = id;
+  setActiveMap(id);
+  if (typeof isHost !== "undefined" && isHost && typeof broadcastToAll === "function") {
+    try { broadcastToAll({ type: "map", mapId: id }); } catch (e) {}
+  }
+  if (typeof resize === "function") { try { resize(); } catch (e) {} }
+  return true;
+}
+/* Applique la carte choisie par l'hôte (invités : welcome, message "map", monde). */
+function applyMapFromHost(id) {
+  if (!getMapDef(id)) return false;
+  if (ACTIVE_MAP && ACTIVE_MAP.id === id) return true;
+  if (!setActiveMap(id)) return false;
+  if (typeof resize === "function") { try { resize(); } catch (e) {} }
   return true;
 }
 function getGhostSpawn() {
