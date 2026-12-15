@@ -6,6 +6,11 @@
 /* ----- Boucle de simulation (hôte, pendant la partie) ----- */
 function hostSimulate(dt) {
   if (phase !== "playing") return;
+  // Compte à rebours de début de manche : tout est gelé (temps, lampes, objets, dégâts).
+  if (startCountdown > 0) {
+    startCountdown = Math.max(0, startCountdown - dt);
+    return;
+  }
   timeLeft -= dt;
   revealedT = Math.max(0, revealedT - dt);
   lightFlashReveal = Math.max(0, lightFlashReveal - dt);
@@ -34,7 +39,7 @@ function hostSimulate(dt) {
   let lit = false;
   for (const t of trackers) {
     if (t.fainted || !t.shining || t.battery <= 0) continue;
-    if (inCone(t.x, t.y, t.aim, gp.x, gp.y, FLASH_RANGE) && hasLineOfSight(t.x, t.y, gp.x, gp.y)) {
+    if (inCone(t.x, t.y, t.aim, gp.x, gp.y, flashRangeForBattery(t.battery)) && hasLineOfSight(t.x, t.y, gp.x, gp.y)) {
       ghostHealth -= TRACKER_DPS * dt;
       lit = true;
     }
@@ -314,14 +319,15 @@ function onFaintEvent(ev) {
   sfxFaint();
 }
 function reviveTracker(f) {
-  f.fainted = false; f.reviveProgress = 0; f.hp = TRACKER_MAX_HP;
-  broadcastToAll({ type: "revive", id: f.id, name: f.name, x: f.x, y: f.y });
+  // Un Traqueur réveillé ne repart qu'avec 1 vie sur 3.
+  f.fainted = false; f.reviveProgress = 0; f.hp = 1;
+  broadcastToAll({ type: "revive", id: f.id, name: f.name, x: f.x, y: f.y, hp: 1 });
   popups.push({ x: f.x, y: f.y, text: "Réveillé !", life: 1, color: "#46e07a" });
   sfxRevive();
 }
 function onReviveEvent(ev) {
   const p = players[ev.id];
-  if (p) { p.fainted = false; p.hp = TRACKER_MAX_HP; p.reviveProgress = 0; }
+  if (p) { p.fainted = false; p.hp = 1; p.reviveProgress = 0; }
   popups.push({ x: ev.x, y: ev.y, text: "Réveillé !", life: 1, color: "#46e07a" });
   sfxRevive();
 }
@@ -448,7 +454,7 @@ function worldSnapshot() {
     hp: t.hp == null ? TRACKER_MAX_HP : t.hp, goldT: t.goldT || 0, megaT: t.megaT || 0, slowT: t.slowT || 0,
   }));
   return {
-    phase, mapId: ACTIVE_MAP.id, timeLeft, ghost, trackers, ghostName, ghostId, epoch: posEpoch,
+    phase, mapId: ACTIVE_MAP.id, timeLeft, countdown: startCountdown, ghost, trackers, ghostName, ghostId, epoch: posEpoch,
     golden: goldenBatteries.map((b) => ({ id: b.id, x: b.x, y: b.y })),
     heals: ghostHeals.map((h) => ({ id: h.id, x: h.x, y: h.y })),
     mega: megaItem ? { x: megaItem.x, y: megaItem.y } : null,
@@ -459,6 +465,7 @@ function applyWorld(d) {
   // Carte de l'hôte prioritaire : basculer avant d'appliquer positions et spawns.
   if (d.mapId) applyMapFromHost(d.mapId);
   phase = d.phase; timeLeft = d.timeLeft;
+  startCountdown = Number(d.countdown) > 0 ? Number(d.countdown) : 0;
   ghostHealth = d.ghost.health; ghostMaxHealth = d.ghost.maxHealth;
   const prevVisible = ghostVisible;
   ghostVisible = d.ghost.visible;
@@ -519,8 +526,12 @@ function startMatch() {
 
   // Rôles aléatoires à chaque manche (première partie comme revanche) :
   // un joueur tiré au sort devient Fantôme Or, tous les autres sont Traqueurs.
+  // On exclut l'ancien Fantôme tant qu'il y a d'autres joueurs, pour garantir
+  // une vraie rotation du rôle à chaque revanche.
   const allPlayers = Object.values(players).filter((p) => p.role === "ghost" || p.role === "tracker");
-  const ghostPick = allPlayers.length ? allPlayers[Math.floor(Math.random() * allPlayers.length)] : null;
+  const candidates = allPlayers.length > 1 ? allPlayers.filter((p) => p.id !== ghostId) : allPlayers;
+  const pool = candidates.length ? candidates : allPlayers;
+  const ghostPick = pool.length ? pool[Math.floor(Math.random() * pool.length)] : null;
   const trackers = [];
   let ti = 0;
   for (const p of allPlayers) {
@@ -548,6 +559,7 @@ function startMatch() {
   ghostMaxHealth = computeGhostMaxHealth(trackers.length);
   ghostHealth = ghostMaxHealth;
   timeLeft = MATCH_TIME; revealedT = 0;
+  startCountdown = START_COUNTDOWN;
   lightFlashReveal = 0; lightFlashCd = rand(LIGHT_FLASH_MIN, LIGHT_FLASH_MAX);
   flashScreenT = 0; flashBeaconT = 0;
   ghostVisible = false; ghostCharging = false; ghostMega = false;

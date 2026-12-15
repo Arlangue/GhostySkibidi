@@ -22,6 +22,9 @@ const mapUi = {
   waitMap: document.getElementById("waitMap"),
   roomField: document.getElementById("waitMapField"),
   roomSelect: document.getElementById("waitMapSelect"),
+  overMap: document.getElementById("overMap"),
+  overField: document.getElementById("overMapField"),
+  overSelect: document.getElementById("overMapSelect"),
 };
 
 // Vrai si l'événement clavier provient d'un champ éditable ou d'un contrôle de formulaire
@@ -158,6 +161,12 @@ function updateSelf(dt) {
     secondaryPressed = false;
     return;
   }
+  // Pendant le compte à rebours de début de manche, les joueurs sont figés.
+  if (startCountdown > 0) {
+    primaryPressed = false;
+    secondaryPressed = false;
+    return;
+  }
   if (me.role === "ghost") updateGhost(me, dt);
   else updateTracker(me, dt);
 }
@@ -183,15 +192,16 @@ function updateGhost(gp, dt) {
     const speed = MOVE_SPEED * (gp.charging ? 0.5 : 1) * spdMult;
     if (moving) { const len = Math.hypot(dx, dy); gp.x += dx / len * speed * dt; gp.y += dy / len * speed * dt; }
   }
-  resolveObstacles(gp, PLAYER_RADIUS);
+  // Le Fantôme traverse les murs intérieurs (mais pas les meubles ni les bords).
+  resolveObstacles(gp, PLAYER_RADIUS, true);
   gp.aim = Math.atan2(mouse.y - gp.y, mouse.x - gp.x);
 
-  // Action principale (Espace / clic gauche / appui) : dash sur front montant.
+  // Fantôme : clic droit (ou Maj / E / appui long) = dash sur front montant.
   // Le fantôme devient visible pendant le dash.
-  const wantDash = consumePrimaryPress();
-  // Action secondaire (Maj / E / clic droit / appui long) : maintenue pour charger la vortex,
-  // le front n'a pas d'effet propre côté fantôme → consommé pour éviter toute fuite.
-  consumeSecondaryPress();
+  const wantDash = consumeSecondaryPress();
+  // Le front de l'action principale n'a pas d'effet propre côté fantôme
+  // (le vortex se charge en maintenant) → consommé pour éviter toute fuite.
+  consumePrimaryPress();
   if (wantDash) {
     if (gp.dashCd <= 0 && gp.dashT <= 0) {
       gp.dashT = DASH_TIME; gp.dashCd = DASH_CD;
@@ -200,8 +210,8 @@ function updateGhost(gp, dt) {
     }
   }
 
-  // Vortex : maintenir l'action secondaire pour charger, tirer quand plein ou au relâchement
-  const attackHeld = secondaryHeld();
+  // Vortex : maintenir le clic gauche (ou Espace / appui) pour charger, tirer quand plein ou au relâchement
+  const attackHeld = primaryHeld();
   if (attackHeld && gp.vortexCd <= 0) {
     gp.charging = true;
     gp.charge += dt / VORTEX_CHARGE * (hasMega ? MEGA_VORTEX_CHARGE_MULT : 1);
@@ -523,7 +533,7 @@ function updateOverlays() {
   const inRoom = phase === "room";
   waitOverlay.classList.toggle("hidden", !inRoom);
   overOverlay.classList.toggle("hidden", phase !== "over");
-  const canSwap = phase === "room" || phase === "playing" || phase === "over";
+  const canSwap = phase === "room" || phase === "over" || (phase === "playing" && startCountdown <= 0);
   swapBtn.classList.toggle("hidden", !canSwap);
   if (swapPanelOpen) {
     if (!canSwap) closeSwapUI();
@@ -546,7 +556,48 @@ function updateOverlays() {
     syncMapUI();
     renderWaitList();
   }
-  if (phase === "over") renderGameOver();
+  if (phase === "over") {
+    renderGameOver();
+    syncMapUI();
+  }
+  updateCountdownUI();
+}
+
+let lastCountdownNum = -1, lastCountdownSig = "";
+function updateCountdownUI() {
+  if (!countdownOverlay) return;
+  const me = players[myId];
+  const active = phase === "playing" && startCountdown > 0 && !!me;
+  if (!active) {
+    if (!countdownOverlay.classList.contains("hidden")) countdownOverlay.classList.add("hidden");
+    lastCountdownNum = -1; lastCountdownSig = "";
+    return;
+  }
+  countdownOverlay.classList.remove("hidden");
+  const isGhost = me.role === "ghost";
+  const c = CHARACTERS[me.character] || { label: "Traqueur" };
+  const roleText = isGhost ? "👻 Tu es le Fantôme Or !" : "🔦 Tu es Traqueur — " + c.label;
+  const hintText = isGhost
+    ? "Traverse les murs, charge ton vortex (clic gauche) et dash au clic droit."
+    : "Allume ta lampe (Espace / clic gauche) pour révéler et blesser le Fantôme.";
+  const sig = roleText + "|" + hintText;
+  if (sig !== lastCountdownSig) {
+    lastCountdownSig = sig;
+    if (countdownRole) countdownRole.textContent = roleText;
+    if (countdownHint) countdownHint.textContent = hintText;
+    countdownOverlay.classList.toggle("ghost-role", isGhost);
+    countdownOverlay.classList.toggle("tracker-role", !isGhost);
+  }
+  const num = Math.max(1, Math.ceil(startCountdown));
+  if (num !== lastCountdownNum) {
+    lastCountdownNum = num;
+    if (countdownNum) {
+      countdownNum.textContent = String(num);
+      countdownNum.classList.remove("pop");
+      void countdownNum.offsetWidth;
+      countdownNum.classList.add("pop");
+    }
+  }
 }
 
 function renderGameOver() {
@@ -560,10 +611,10 @@ function renderControlsHint(me) {
   // Gabarit commun aux deux rôles : mêmes touches/gestes, seul le libellé de l'action change.
   const isGhost = me.role === "ghost";
   const primaryLabel = isGhost
-    ? "dash (brièvement visible)"
+    ? "vortex — maintenir pour charger, tire quand plein ou au relâchement"
     : "éclairer la lampe (blesse le fantôme)";
   const secondaryLabel = isGhost
-    ? "vortex — maintenir pour charger, tire quand plein ou au relâchement"
+    ? "dash (brièvement visible)"
     : "esquive";
   const swapLabel = isGhost ? "échanger avec un Traqueur" : "échanger avec le Fantôme";
   const extra = isGhost
@@ -693,10 +744,11 @@ function currentMapName() {
 function populateMapSelect() {
   const defs = mapDefs();
   const ids = defs ? Object.keys(defs) : [];
-  const selects = [mapUi.select, mapUi.roomSelect];
+  const selects = [mapUi.select, mapUi.roomSelect, mapUi.overSelect];
   if (!ids.length) {
     if (mapUi.field) mapUi.field.classList.add("hidden");
     if (mapUi.roomField) mapUi.roomField.classList.add("hidden");
+    if (mapUi.overField) mapUi.overField.classList.add("hidden");
     selects.forEach((sel) => { if (sel) sel.innerHTML = ""; });
     return;
   }
@@ -717,6 +769,7 @@ function populateMapSelect() {
   });
   if (mapUi.field) mapUi.field.classList.remove("hidden");
   if (mapUi.roomField) mapUi.roomField.classList.toggle("hidden", !(phase === "room" && isHost));
+  if (mapUi.overField) mapUi.overField.classList.toggle("hidden", !(phase === "over" && isHost));
 }
 let lastWaitMapName = null;
 function syncMapUI() {
@@ -725,8 +778,9 @@ function syncMapUI() {
     lastWaitMapName = name;
     mapUi.waitMap.textContent = "Carte : " + name;
   }
+  if (mapUi.overMap) mapUi.overMap.textContent = "Carte : " + name;
   const id = currentMapId();
-  // Lobby : modifiable hors salon (et toujours par l'hôte) ; salon : hôte uniquement.
+  // Lobby : modifiable hors salon (et toujours par l'hôte) ; salon et fin de partie : hôte uniquement.
   const syncSelect = (sel, editable) => {
     if (!sel) return;
     sel.disabled = !editable;
@@ -736,10 +790,14 @@ function syncMapUI() {
       if (sel.options[i].value === id) { sel.value = id; break; }
     }
   };
-  syncSelect(mapUi.select, phase !== "room" || isHost);
+  syncSelect(mapUi.select, (phase !== "room" && phase !== "over") || isHost);
   syncSelect(mapUi.roomSelect, phase === "room" && isHost);
+  syncSelect(mapUi.overSelect, phase === "over" && isHost);
   if (mapUi.roomField) {
     mapUi.roomField.classList.toggle("hidden", !(phase === "room" && isHost));
+  }
+  if (mapUi.overField) {
+    mapUi.overField.classList.toggle("hidden", !(phase === "over" && isHost));
   }
 }
 function onMapSelectChange(ev) {
@@ -752,7 +810,7 @@ function onMapSelectChange(ev) {
   if (!sel) return;
   const id = sel.value;
   if (!id) return;
-  if (phase === "room" && !isHost) {
+  if ((phase === "room" || phase === "over") && !isHost) {
     showToast("Seul l'hôte peut changer de carte.");
     syncMapUI();
     return;
@@ -793,6 +851,7 @@ function init() {
   populateMapSelect();
   if (mapUi.select) mapUi.select.addEventListener("change", onMapSelectChange);
   if (mapUi.roomSelect) mapUi.roomSelect.addEventListener("change", onMapSelectChange);
+  if (mapUi.overSelect) mapUi.overSelect.addEventListener("change", onMapSelectChange);
   syncMapUI();
   leaveBtn.addEventListener("click", backToLobby);
   startBtn.addEventListener("click", () => { if (isHost) startMatch(); });
@@ -814,7 +873,7 @@ function init() {
     const code = roomCodeVal.textContent;
     if (code && code !== "—" && navigator.clipboard) navigator.clipboard.writeText(code).then(() => showToast("Code copié !"));
   });
-  nameInput.value = "Luigi";
+  nameInput.value = "Léo";
   if (typeof Peer === "undefined") setStatus("PeerJS n'a pas pu charger (vérifie ta connexion internet).", "error");
 }
 

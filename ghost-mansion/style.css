@@ -2,7 +2,7 @@
   --bg-0: #0b0616;
   --bg-1: #1a0f2e;
   --bg-2: #241243;
-  --accent: #46e07a;      /* vert Luigi */
+  --accent: #46e07a;      /* vert Léo */
   --accent-dark: #1f9d4d;
   --ghost-gold: #ffd45e;  /* fantôme or */
   --ghost: #f4f1ff;
@@ -219,6 +219,23 @@ input[type="text"]:focus { border-color: var(--accent); box-shadow: 0 0 0 3px rg
 }
 .wait-players .wp-role { margin-left: auto; font-size: 12px; color: var(--muted); }
 .overlay-actions { display: flex; gap: 10px; justify-content: center; }
+/* compte à rebours de début de manche */
+#countdownOverlay { pointer-events: none; background: rgba(6, 3, 14, 0.72); }
+.countdown-card { width: min(460px, 90%); }
+.countdown-card h2 { font-size: 30px; margin-bottom: 4px; }
+#countdownOverlay.ghost-role .countdown-card { border-color: rgba(255, 212, 94, 0.55); box-shadow: 0 0 46px rgba(255, 212, 94, 0.22), 0 24px 60px rgba(0, 0, 0, 0.6); }
+#countdownOverlay.tracker-role .countdown-card { border-color: rgba(70, 224, 122, 0.45); box-shadow: 0 0 46px rgba(70, 224, 122, 0.16), 0 24px 60px rgba(0, 0, 0, 0.6); }
+.countdown-num {
+  font-family: "Creepster", cursive; font-size: 96px; line-height: 1;
+  color: #fff; text-shadow: 0 0 26px rgba(255, 212, 94, 0.65), 0 6px 18px rgba(0, 0, 0, 0.6);
+  margin: 6px 0 10px;
+}
+.countdown-num.pop { animation: countdown-pop 0.42s cubic-bezier(.2,1.5,.4,1) both; }
+@keyframes countdown-pop {
+  0% { transform: scale(1.65); opacity: 0.35; }
+  100% { transform: scale(1); opacity: 1; }
+}
+.countdown-card p { margin: 0; }
 
 /* ============ Sidebar ============ */
 .sidebar {
@@ -267,10 +284,10 @@ input[type="text"]:focus { border-color: var(--accent); box-shadow: 0 0 0 3px rg
 .legend { border-top: 1px solid var(--border); padding-top: 12px; font-size: 12px; color: var(--muted); display: flex; flex-direction: column; gap: 5px; }
 .dot { display: inline-block; width: 10px; height: 10px; border-radius: 50%; margin-right: 6px; vertical-align: middle; }
 .dot-ghost { background: var(--ghost-gold); }
-.dot-luigi { background: #2fae5b; }
-.dot-mario { background: #e03131; }
-.dot-waluigi { background: #b06cff; }
-.dot-wario { background: #ffd45e; }
+.dot-leo { background: #2fae5b; }
+.dot-mina { background: #e03131; }
+.dot-nino { background: #b06cff; }
+.dot-zoe { background: #ffd45e; }
 
 .controls-hint { border-top: 1px solid var(--border); padding-top: 12px; font-size: 12px; color: var(--muted); display: flex; flex-direction: column; gap: 5px; }
 .controls-hint b { color: var(--ghost); text-transform: uppercase; letter-spacing: 1px; font-size: 11px; }
@@ -549,8 +566,8 @@ input[type="text"]:focus { border-color: var(--accent); box-shadow: 0 0 0 3px rg
 }
 
 /* --- Sélecteur de carte de l'hôte dans l'overlay de salon --- */
-.overlay-card #waitMapField { justify-content: center; margin: 0 0 14px; }
-.overlay-card #waitMapField select { flex: 0 1 190px; }
+.overlay-card #waitMapField, .overlay-card #overMapField { justify-content: center; margin: 0 0 14px; }
+.overlay-card #waitMapField select, .overlay-card #overMapField select { flex: 0 1 190px; }
 
 /* --- Numéro de version discret en bas à droite --- */
 .version-tag {

@@ -3,14 +3,17 @@
   <head>
     <meta charset="UTF-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-    <title>Luigi's Ghost Mansion — Fantôme Or vs Traqueurs (multi-joueur)</title>
+    <meta http-equiv="Cache-Control" content="no-cache, no-store, must-revalidate" />
+    <meta http-equiv="Pragma" content="no-cache" />
+    <meta http-equiv="Expires" content="0" />
+    <title>Ghost Mansion — Fantôme Or vs Traqueurs (multi-joueur)</title>
     <link rel="preconnect" href="https://fonts.googleapis.com" />
     <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
     <link
       href="https://fonts.googleapis.com/css2?family=Creepster&family=Nunito:wght@400;600;800&display=swap"
       rel="stylesheet"
     />
-    <link rel="stylesheet" href="style.css?v=20261215-2" />
+    <link rel="stylesheet" href="style.css?v=20261215-4" />
     <!-- PeerJS : signalling WebRTC pour le multijoueur en ligne (serveur public gratuit) -->
     <script src="https://unpkg.com/peerjs@1.5.4/dist/peerjs.min.js"></script>
   </head>
@@ -21,8 +24,8 @@
         <div class="ghost-deco" aria-hidden="true">👻</div>
         <h1 class="title">Ghost Mansion</h1>
         <p class="subtitle">
-          Façon <em>Luigi's Ghost Mansion</em> (Nintendo Land) — <b>1 Fantôme Or invisible</b>
-          contre <b>jusqu'à 4 Traqueurs</b> à la lampe torche.
+          <b>1 Fantôme Or invisible</b> contre <b>jusqu'à 4 Traqueurs</b> à la lampe torche
+          dans un manoir hanté.
         </p>
 
         <div class="lobby-options">
@@ -39,7 +42,7 @@
 
         <label class="field">
           <span>Ton pseudo</span>
-          <input id="nameInput" type="text" maxlength="14" placeholder="ex : Luigi" autocomplete="off" />
+          <input id="nameInput" type="text" maxlength="14" placeholder="ex : Léo" autocomplete="off" />
         </label>
 
         <div class="actions">
@@ -56,14 +59,14 @@
           <h2>Règles du jeu</h2>
           <ul>
             <li><b>Rôles aléatoires :</b> à chaque lancement de partie (et à chaque revanche), le <b>Fantôme Or</b> est tiré au sort parmi tous les joueurs ; les autres deviennent Traqueurs.</li>
-            <li><b>Le Fantôme Or</b> est invisible sur l'écran des Traqueurs. Il se déplace, <b>dash</b> (brièvement visible) et charge une <b>vortex</b> pour assommer les Traqueurs — il faut désormais <b>3 coups de vortex</b> pour en venir à bout. Sa vie augmente avec le nombre de Traqueurs.</li>
+            <li><b>Le Fantôme Or</b> est invisible sur l'écran des Traqueurs. Il se déplace, <b>dash</b> (brièvement visible), traverse les murs et charge <b>son vortex</b> pour assommer les Traqueurs — il faut désormais <b>3 coups de vortex</b> pour en venir à bout. Sa vie augmente avec le nombre de Traqueurs.</li>
             <li><b>Les Traqueurs</b> balayent la pièce avec leur lampe : la lumière <b>révèle et blesse</b> le fantôme, mais elle est <b>bloquée par les murs, meubles et colonnes</b>. La batterie de la lampe se vide en continu.</li>
-            <li>Un Traqueur assommé peut être <b>réveillé</b> par la lumière d'un coéquipier.</li>
-            <li><b>Contrôles identiques pour les deux rôles :</b> <b>ZQSD/WASD</b> ou flèches pour se déplacer, souris (ou doigt) pour viser. <b>Espace / clic gauche</b> (ou appui tactile) = action principale : <b>dash</b> pour le Fantôme, <b>lampe</b> maintenue pour les Traqueurs. <b>Maj / E / clic droit</b> (ou appui long / 2e doigt) = action secondaire : <b>vortex</b> maintenue pour le Fantôme, <b>esquive</b> pour les Traqueurs.</li>
+            <li>Un Traqueur assommé peut être <b>réveillé</b> par la lumière d'un coéquipier ; il ne repart alors qu'avec <b>1 vie sur 3</b>.</li>
+            <li><b>Contrôles :</b> <b>ZQSD/WASD</b> ou flèches pour se déplacer, souris (ou doigt) pour viser. <b>Fantôme :</b> <b>clic gauche</b> (ou Espace / appui tactile) maintenu = <b>vortex</b> ; <b>clic droit</b> (ou Maj / E / appui long) = <b>dash</b>. <b>Traqueurs :</b> <b>Espace / clic gauche</b> (ou appui tactile) = <b>lampe</b> maintenue ; <b>Maj / E / clic droit</b> (ou appui long / 2e doigt) = <b>esquive</b>.</li>
             <li><b>Éclairs de lumière :</b> de brefs éclairs révèlent temporairement la position du fantôme aux Traqueurs, <b>sans lui faire de dégâts</b>.</li>
             <li><b>Batteries dorées ✨ :</b> rechargent la lampe à 100 % et la surchargent 8 s sans consommation. <b>Orbes de soin 💚 :</b> réservées au Fantôme, elles rendent 16 PV. <b>Mega Cooking 🍗 :</b> un festin caché qui booste la vitesse (+35 %), accélère les capacités et surcharge le vortex pendant 15 s.</li>
             <li><b>Objets piégés 😵 :</b> 5 % de chance qu'un objet au sol soit un faux : celui qui le ramasse est ralenti de 15 % pendant 4 s.</li>
-            <li><b>4 manoirs à explorer :</b> Manoir Hanté, Cave Voûtée, Crypte Maudite et Catacombes, avec de vraies pièces, couloirs et portes à parcourir.</li>
+            <li><b>4 manoirs à explorer :</b> Manoir Hanté, Cave Voûtée, Crypte Maudite et Catacombes, avec des pièces asymétriques reliées par des portes. L'hôte peut changer de carte à la fin de chaque partie.</li>
             <li><b>Échange de rôle :</b> chacun peut proposer d'échanger Fantôme ↔ Traqueur avec le bouton « 🔄 Changer de rôle » ; l'autre joueur doit accepter.</li>
             <li><b>Victoire des Traqueurs :</b> vider la vie du fantôme avant la fin des <b>5 minutes</b>. <b>Victoire du Fantôme :</b> assommer tous les Traqueurs (ou tenir 5 min).</li>
             <li>Partage le <b>code</b> pour jouer à plusieurs en ligne (1 Fantôme + jusqu'à 4 Traqueurs).</li>
@@ -112,10 +115,19 @@
           </div>
 
           <!-- alerte "charge du fantôme" -->
-          <div id="chargeWarn" class="charge-warn hidden">⚠ Le fantôme charge sa vortex !</div>
+          <div id="chargeWarn" class="charge-warn hidden">⚠ Le fantôme charge son vortex !</div>
 
           <!-- retour de contact (Traqueurs) -->
           <div id="contactCallout" class="contact-callout" aria-hidden="true"><span>⚡ CONTACT !</span></div>
+
+          <!-- overlay compte à rebours de début de manche -->
+          <div id="countdownOverlay" class="overlay hidden">
+            <div class="overlay-card countdown-card">
+              <h2 id="countdownRole">—</h2>
+              <div id="countdownNum" class="countdown-num">3</div>
+              <p id="countdownHint"></p>
+            </div>
+          </div>
 
           <!-- overlay attente / salle -->
           <div id="waitOverlay" class="overlay">
@@ -137,6 +149,11 @@
             <div class="overlay-card">
               <h2 id="overTitle">Fin de partie</h2>
               <p id="overMsg"></p>
+              <p id="overMap" class="wait-map">Carte : —</p>
+              <label id="overMapField" class="map-field hidden" for="overMapSelect">
+                <span>Carte</span>
+                <select id="overMapSelect" aria-label="Carte"></select>
+              </label>
               <div class="overlay-actions">
                 <button id="rematchBtn" class="btn btn-primary">Rejouer</button>
                 <button id="menuBtn" class="btn btn-secondary">Menu</button>
@@ -197,10 +214,10 @@
 
           <div class="legend">
             <div><span class="dot dot-ghost"></span> Fantôme Or — le chasse</div>
-            <div><span class="dot dot-luigi"></span> Luigi</div>
-            <div><span class="dot dot-mario"></span> Mario</div>
-            <div><span class="dot dot-waluigi"></span> Waluigi</div>
-            <div><span class="dot dot-wario"></span> Wario</div>
+            <div><span class="dot dot-leo"></span> Léo</div>
+            <div><span class="dot dot-mina"></span> Mina</div>
+            <div><span class="dot dot-nino"></span> Nino</div>
+            <div><span class="dot dot-zoe"></span> Zoé</div>
             <div>✨ Batterie dorée — recharge la lampe</div>
             <div>🍗 Mega Cooking — festin caché</div>
           </div>
@@ -215,13 +232,13 @@
       <div id="toast" class="toast hidden"></div>
     </section>
 
-    <div id="versionTag" class="version-tag" aria-label="Version du jeu">v1.2.0</div>
+    <div id="versionTag" class="version-tag" aria-label="Version du jeu">v1.3.1</div>
 
-    <script src="audio.js?v=20261215-2"></script>
-    <script src="config.js?v=20261215-2"></script>
-    <script src="net.js?v=20261215-2"></script>
-    <script src="sim.js?v=20261215-2"></script>
-    <script src="render.js?v=20261215-2"></script>
-    <script src="input.js?v=20261215-2"></script>
+    <script src="audio.js?v=20261215-4"></script>
+    <script src="config.js?v=20261215-4"></script>
+    <script src="net.js?v=20261215-4"></script>
+    <script src="sim.js?v=20261215-4"></script>
+    <script src="render.js?v=20261215-4"></script>
+    <script src="input.js?v=20261215-4"></script>
   </body>
 </html>

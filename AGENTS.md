@@ -4,7 +4,7 @@ Guide for AI agents and developers working in this repository.
 
 ## Project overview
 
-- **Ghost Mansion** is a browser hide-and-seek game inspired by *Luigi's Ghost Mansion* (Nintendo Land): 1 host **Fantôme Or** (invisible to trackers) vs 1–4 tracker guests with flashlights.
+- **Ghost Mansion** is a browser hide-and-seek game: 1 host **Fantôme Or** (invisible to trackers) vs 1–4 tracker guests with flashlights.
 - **Stack:** static vanilla HTML/CSS/Canvas 2D + classic JavaScript. No framework, no modules, no bundler, no `package.json`, no `node_modules`, no build step.
 - **Multiplayer:** PeerJS (WebRTC data channels, public signalling server loaded from unpkg in `index.html`). The room code is the host's PeerJS id (`GM` + 5 chars).
 - **Authority:** the host runs the authoritative simulation (`sim.js`). Guests send input and render snapshots/events received from the host.

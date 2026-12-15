@@ -697,10 +697,11 @@ function drawTracker(p) {
   ctx.save();
   // cône de lampe
   if (p.shining && p.battery > 0 && !p.fainted) {
-    const grad = ctx.createRadialGradient(x, y, 10, x, y, FLASH_RANGE);
+    const range = flashRangeForBattery(p.battery);
+    const grad = ctx.createRadialGradient(x, y, 10, x, y, range);
     grad.addColorStop(0, "rgba(255,240,180,0.35)");
     grad.addColorStop(1, "rgba(255,240,180,0)");
-    drawLightCone(x, y, p.aim, FLASH_RANGE, grad);
+    drawLightCone(x, y, p.aim, range, grad);
   }
   // ombre
   ctx.fillStyle = "rgba(0,0,0,0.35)";
@@ -1256,7 +1257,7 @@ function fxUpdate(dt) {
       if (fxState.beamAcc[id] >= 0.07) {
         fxState.beamAcc[id] = 0;
         const a = p.aim + rand(-CONE_HALF * 0.85, CONE_HALF * 0.85);
-        const d = rand(34, FLASH_RANGE * 0.92);
+        const d = rand(34, flashRangeForBattery(p.battery) * 0.92);
         fxAddParticle({
           x: p.rx + Math.cos(a) * d, y: p.ry + Math.sin(a) * d,
           vx: rand(-10, 10), vy: rand(-26, -6),
@@ -1605,7 +1606,7 @@ function fxDrawBeams() {
     const x = p.rx, y = p.ry;
     let f = 0.86 + 0.08 * Math.sin(t * 29 + x * 0.11) + 0.06 * Math.sin(t * 47 + y * 0.09);
     if (p.battery < BATTERY_MAX * 0.25) f *= 0.72 + 0.28 * (0.5 + 0.5 * Math.sin(t * 8.5 + y * 0.05));
-    const range = FLASH_RANGE * (0.94 + 0.06 * f);
+    const range = flashRangeForBattery(p.battery) * (0.94 + 0.06 * f);
     ctx.save();
     ctx.globalCompositeOperation = "lighter";
     const grad = ctx.createRadialGradient(x, y, 8, x, y, range);

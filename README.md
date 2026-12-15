@@ -1,6 +1,6 @@
 # Ghost Mansion — GhostySkibidi
 
-A browser hide-and-seek party game inspired by *Luigi's Ghost Mansion* (Nintendo Land): **one invisible Golden Ghost** hunts **1–4 flashlight-wielding Trackers** through a haunted mansion. Built with vanilla HTML, Canvas 2D and classic JavaScript — no framework, no build step, no dependencies.
+A browser hide-and-seek party game: **one invisible Golden Ghost** hunts **1–4 flashlight-wielding Trackers** through a haunted mansion. Built with vanilla HTML, Canvas 2D and classic JavaScript — no framework, no build step, no dependencies.
 
 **Play online:** https://arlangue.github.io/GhostySkibidi/
 

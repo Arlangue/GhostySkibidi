@@ -235,6 +235,15 @@ try {
             exit $ExitGit
         }
         $snapshotRoot = Join-Path $extractDir $SourceRel
+        # Cache-busting : estampiller index.html avec le hash court du commit déployé
+        # (comme le workflow GitHub Pages) pour que les navigateurs rechargent les JS/CSS.
+        $indexPath = Join-Path $snapshotRoot 'index.html'
+        if (Test-Path -LiteralPath $indexPath -PathType Leaf) {
+            $stamp = $short.Substring(0, [Math]::Min(7, $short.Length))
+            $html = [IO.File]::ReadAllText($indexPath)
+            $html = [regex]::Replace($html, '\?v=[0-9A-Za-z._-]+', ('?v=' + $stamp))
+            [IO.File]::WriteAllText($indexPath, $html)
+        }
         $label = "committed snapshot $Ref ($short)"
     }
 

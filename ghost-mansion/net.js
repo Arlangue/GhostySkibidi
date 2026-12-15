@@ -25,7 +25,7 @@ function onPeerError(err) {
 let createAttempts = 0;
 function createRoom() {
   if (typeof Peer === "undefined") { setStatus("PeerJS n'a pas pu charger (vérifie ta connexion).", "error"); return; }
-  myName = (nameInput.value.trim() || "Luigi").slice(0, 14);
+  myName = (nameInput.value.trim() || "Léo").slice(0, 14);
   isHost = true; createAttempts = 0;
   // La carte choisie dans le lobby devient la carte active de la salle (repli sur le manoir).
   if (!setActiveMap(getSelectedMapId())) setActiveMap(DEFAULT_MAP_ID);
@@ -117,9 +117,10 @@ function handleGuestData(c, d) {
       p.shining = !!d.shine;
     } else if (p.role === "ghost") {
       // Un invité devenu Fantôme envoie sa position, son dash et sa charge de vortex
+      // (il traverse les murs intérieurs, comme le Fantôme hébergé par l'hôte).
       if (Number.isFinite(nx) && Number.isFinite(ny)) {
         const pos = { x: nx, y: ny };
-        resolveObstacles(pos, PLAYER_RADIUS);
+        resolveObstacles(pos, PLAYER_RADIUS, true);
         p.x = pos.x; p.y = pos.y;
         if (Number.isFinite(Number(d.aim))) p.aim = Number(d.aim);
       }

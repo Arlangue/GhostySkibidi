@@ -11,6 +11,12 @@ const GHOST_HP = 100;
 const GHOST_HP_PER_TRACKER = 50; // vie supplémentaire par Traqueur au-delà du premier (1→100, 2→150, 3→200, 4→250)
 const TRACKER_DPS = 14;          // dégâts/seconde quand la lumière touche
 const FLASH_RANGE = 250, CONE_HALF = 0.5;
+const FLASH_RANGE_MIN_MULT = 0.4; // portée restante à batterie vide (40 % de la portée max)
+/* Portée effective de la lampe selon la batterie restante (0 → 40 %, pleine → 100 %) */
+function flashRangeForBattery(battery) {
+  const ratio = Math.max(0, Math.min(1, (Number(battery) || 0) / BATTERY_MAX));
+  return FLASH_RANGE * (FLASH_RANGE_MIN_MULT + (1 - FLASH_RANGE_MIN_MULT) * ratio);
+}
 const REVIVE_RANGE = 90, REVIVE_TIME = 1.6;
 const BATTERY_MAX = 70, BATTERY_DRAIN = 20, BATTERY_RECHARGE = 14; // batterie réduite : ~3,5 s de lampe à plein
 const DASH_TIME = 0.25, DASH_CD = 2.0, DASH_MULT = 3.2;
@@ -18,6 +24,7 @@ const VORTEX_CHARGE = 1.3, VORTEX_CD = 4.0, VORTEX_RADIUS = 125, VORTEX_MIN = 0.
 const SIDESTEP_TIME = 0.18, SIDESTEP_CD = 1.3, SIDESTEP_MULT = 2.6;
 const REVEAL_TIME = 0.7;         // le fantôme reste visible après avoir été éclairé
 const NETWORK_MS = 33;
+const START_COUNTDOWN = 3;       // compte à rebours (s) avant le début effectif de chaque manche
 const MAX_TRACKERS = 4;
 const PROX_MAX = 700;
 const PLAYER_RADIUS = 14;        // rayon de collision des joueurs (obstacles + bords)
@@ -110,19 +117,27 @@ const MAP_DEFS = {
       bgImage: "assets/backgrounds/manoir.svg",
     },
     obstacles: [
-      // Murs intérieurs : 6 pièces (3 en haut, 3 en bas) + couloir central horizontal
-      { x: 26, y: 430, w: 184, h: 24, type: "wall" },
-      { x: 300, y: 430, w: 440, h: 24, type: "wall" },
-      { x: 820, y: 430, w: 460, h: 24, type: "wall" },
-      { x: 1370, y: 430, w: 204, h: 24, type: "wall" },
-      { x: 26, y: 570, w: 184, h: 24, type: "wall" },
-      { x: 300, y: 570, w: 440, h: 24, type: "wall" },
-      { x: 820, y: 570, w: 460, h: 24, type: "wall" },
-      { x: 1370, y: 570, w: 204, h: 24, type: "wall" },
-      { x: 520, y: 26, w: 24, h: 404, type: "wall" },
-      { x: 1060, y: 26, w: 24, h: 404, type: "wall" },
-      { x: 520, y: 594, w: 24, h: 380, type: "wall" },
-      { x: 1060, y: 594, w: 24, h: 380, type: "wall" },
+      // Murs asymétriques : pièces de tailles différentes reliées par des portes
+      // Aile ouest : couloir central + pièces nord/sud communicantes
+      { x: 620, y: 26, w: 24, h: 274, type: "wall" },   // 26→300
+      { x: 620, y: 380, w: 24, h: 40, type: "wall" },   // 380→420
+      { x: 620, y: 570, w: 24, h: 80, type: "wall" },   // 570→650
+      { x: 620, y: 740, w: 24, h: 260, type: "wall" },  // 740→1000
+      { x: 26, y: 420, w: 224, h: 24, type: "wall" },   // 26→250
+      { x: 340, y: 420, w: 280, h: 24, type: "wall" },  // 340→620
+      { x: 26, y: 580, w: 74, h: 24, type: "wall" },    // 26→100
+      { x: 190, y: 580, w: 430, h: 24, type: "wall" },  // 190→620
+      // Aile est : salle nord-est et pièces sud communicantes
+      { x: 900, y: 26, w: 24, h: 124, type: "wall" },   // 26→150
+      { x: 900, y: 240, w: 24, h: 190, type: "wall" },  // 240→430
+      { x: 1240, y: 26, w: 24, h: 94, type: "wall" },   // 26→120
+      { x: 1240, y: 200, w: 24, h: 100, type: "wall" }, // 200→300
+      { x: 900, y: 300, w: 120, h: 24, type: "wall" },  // 900→1020
+      { x: 1100, y: 300, w: 164, h: 24, type: "wall" }, // 1100→1264
+      { x: 900, y: 640, w: 200, h: 24, type: "wall" },  // 900→1100
+      { x: 1180, y: 640, w: 420, h: 24, type: "wall" }, // 1180→1600
+      { x: 1264, y: 664, w: 24, h: 116, type: "wall" }, // 664→780
+      { x: 1264, y: 860, w: 24, h: 140, type: "wall" }, // 860→1000
       // Aile nord-ouest
       { x: 60, y: 26, w: 190, h: 34, type: "shelf" },
       { x: 26, y: 120, w: 30, h: 130, type: "shelf" },
@@ -137,13 +152,13 @@ const MAP_DEFS = {
       { x: 100, y: 840, w: 50, h: 50, type: "crate" },
       // Salle centrale nord
       { x: 778, y: 26, w: 44, h: 44, type: "statue" },
-      { x: 590, y: 130, w: 46, h: 46, type: "pillar" },
+      { x: 450, y: 140, w: 46, h: 46, type: "pillar" },
       { x: 968, y: 130, w: 46, h: 46, type: "pillar" },
       { x: 700, y: 290, w: 120, h: 42, type: "table" },
       { x: 544, y: 70, w: 30, h: 110, type: "shelf" },
       // Salle centrale sud
       { x: 778, y: 904, w: 44, h: 44, type: "statue" },
-      { x: 590, y: 690, w: 46, h: 46, type: "pillar" },
+      { x: 540, y: 690, w: 46, h: 46, type: "pillar" },
       { x: 968, y: 690, w: 46, h: 46, type: "pillar" },
       { x: 700, y: 830, w: 120, h: 42, type: "table" },
       { x: 1026, y: 680, w: 30, h: 110, type: "shelf" },
@@ -151,11 +166,11 @@ const MAP_DEFS = {
       { x: 1330, y: 26, w: 190, h: 34, type: "shelf" },
       { x: 1300, y: 160, w: 150, h: 58, type: "table" },
       { x: 1110, y: 80, w: 52, h: 52, type: "crate" },
-      { x: 1200, y: 260, w: 42, h: 42, type: "pillar" },
+      { x: 1180, y: 250, w: 42, h: 42, type: "pillar" },
       { x: 1544, y: 120, w: 30, h: 130, type: "shelf" },
       // Aile sud-est
       { x: 1290, y: 902, w: 170, h: 56, type: "fireplace" },
-      { x: 1140, y: 640, w: 150, h: 54, type: "sofa" },
+      { x: 1080, y: 700, w: 150, h: 54, type: "sofa" },
       { x: 1420, y: 710, w: 120, h: 56, type: "table" },
       { x: 1120, y: 780, w: 40, h: 40, type: "pillar" },
       { x: 1460, y: 840, w: 50, h: 50, type: "crate" },
@@ -197,53 +212,53 @@ const MAP_DEFS = {
       bgImage: "assets/backgrounds/cave.svg",
     },
     obstacles: [
-      // Murs de la grotte : 3 salles à gauche, 3 à droite, couloir central vertical
-      { x: 836, y: 30, w: 24, h: 110, type: "wall" },
-      { x: 836, y: 220, w: 24, h: 210, type: "wall" },
-      { x: 836, y: 510, w: 24, h: 190, type: "wall" },
-      { x: 836, y: 780, w: 24, h: 110, type: "wall" },
-      { x: 940, y: 30, w: 24, h: 110, type: "wall" },
-      { x: 940, y: 220, w: 24, h: 210, type: "wall" },
-      { x: 940, y: 510, w: 24, h: 190, type: "wall" },
-      { x: 940, y: 780, w: 24, h: 110, type: "wall" },
-      { x: 30, y: 300, w: 350, h: 24, type: "wall" },
-      { x: 460, y: 300, w: 376, h: 24, type: "wall" },
-      { x: 30, y: 596, w: 350, h: 24, type: "wall" },
-      { x: 460, y: 596, w: 376, h: 24, type: "wall" },
-      { x: 964, y: 300, w: 376, h: 24, type: "wall" },
-      { x: 1420, y: 300, w: 350, h: 24, type: "wall" },
-      { x: 964, y: 596, w: 376, h: 24, type: "wall" },
-      { x: 1420, y: 596, w: 350, h: 24, type: "wall" },
+      // Parois asymétriques : trois salles à gauche reliées en enfilade,
+      // salle centrale, grande salle nord-est et deux salles à droite.
+      { x: 640, y: 30, w: 24, h: 90, type: "wall" },    // 30→120
+      { x: 640, y: 200, w: 24, h: 130, type: "wall" },  // 200→330 (porte 120→200)
+      { x: 30, y: 330, w: 250, h: 24, type: "wall" },   // 30→280
+      { x: 360, y: 330, w: 304, h: 24, type: "wall" },  // 360→664 (porte 280→360)
+      { x: 640, y: 354, w: 24, h: 266, type: "wall" },  // 354→620
+      { x: 640, y: 710, w: 24, h: 180, type: "wall" },  // 710→890 (porte 620→710)
+      { x: 30, y: 600, w: 400, h: 24, type: "wall" },   // 30→430
+      { x: 510, y: 600, w: 130, h: 24, type: "wall" },  // 510→640 (porte 430→510)
+      { x: 1240, y: 30, w: 24, h: 120, type: "wall" },  // 30→150
+      { x: 1240, y: 240, w: 24, h: 320, type: "wall" }, // 240→560 (porte 150→240)
+      { x: 1240, y: 650, w: 24, h: 240, type: "wall" }, // 650→890 (porte 560→650)
+      { x: 1264, y: 400, w: 256, h: 24, type: "wall" }, // 1264→1520
+      { x: 1610, y: 400, w: 160, h: 24, type: "wall" }, // 1610→1770 (porte 1520→1610)
+      { x: 664, y: 720, w: 376, h: 24, type: "wall" },  // 664→1040
+      { x: 1120, y: 720, w: 120, h: 24, type: "wall" }, // 1120→1240 (porte 1040→1120)
       // Salle nord-ouest
       { x: 60, y: 30, w: 240, h: 38, type: "shelf" },
       { x: 280, y: 90, w: 46, h: 46, type: "pillar" },
-      { x: 600, y: 100, w: 52, h: 52, type: "crate" },
+      { x: 540, y: 90, w: 52, h: 52, type: "crate" },
       { x: 120, y: 200, w: 140, h: 58, type: "table" },
       // Salle ouest centrale
       { x: 140, y: 400, w: 150, h: 62, type: "table" },
-      { x: 620, y: 360, w: 52, h: 52, type: "crate" },
+      { x: 540, y: 370, w: 52, h: 52, type: "crate" },
       { x: 180, y: 500, w: 44, h: 44, type: "pillar" },
       { x: 680, y: 500, w: 44, h: 44, type: "statue" },
       // Salle sud-ouest
       { x: 150, y: 834, w: 180, h: 56, type: "fireplace" },
-      { x: 560, y: 812, w: 160, h: 54, type: "sofa" },
+      { x: 420, y: 810, w: 160, h: 54, type: "sofa" },
       { x: 120, y: 700, w: 130, h: 56, type: "table" },
-      { x: 650, y: 680, w: 52, h: 52, type: "crate" },
+      { x: 540, y: 660, w: 52, h: 52, type: "crate" },
       // Salle nord-est
       { x: 1300, y: 30, w: 260, h: 38, type: "shelf" },
-      { x: 1200, y: 90, w: 46, h: 46, type: "pillar" },
+      { x: 1380, y: 100, w: 46, h: 46, type: "pillar" },
       { x: 1450, y: 190, w: 140, h: 58, type: "table" },
       { x: 1660, y: 120, w: 52, h: 52, type: "crate" },
       // Salle est centrale
-      { x: 1480, y: 400, w: 150, h: 62, type: "table" },
+      { x: 1500, y: 460, w: 150, h: 62, type: "table" },
       { x: 1120, y: 360, w: 52, h: 52, type: "crate" },
-      { x: 1600, y: 520, w: 44, h: 44, type: "pillar" },
+      { x: 1680, y: 540, w: 44, h: 44, type: "pillar" },
       { x: 1080, y: 500, w: 44, h: 44, type: "statue" },
       // Salle sud-est
       { x: 1440, y: 834, w: 180, h: 56, type: "fireplace" },
-      { x: 1100, y: 812, w: 160, h: 54, type: "sofa" },
+      { x: 1050, y: 812, w: 160, h: 54, type: "sofa" },
       { x: 1540, y: 700, w: 130, h: 56, type: "table" },
-      { x: 1080, y: 680, w: 52, h: 52, type: "crate" },
+      { x: 1000, y: 640, w: 52, h: 52, type: "crate" },
     ],
     spawns: {
       ghost: { x: 900, y: 460 },
@@ -282,43 +297,43 @@ const MAP_DEFS = {
       bgImage: "assets/backgrounds/crypte.svg",
     },
     obstacles: [
-      // Murs : 4 salles aux coins + croix de couloirs au centre
-      { x: 28, y: 376, w: 252, h: 24, type: "wall" },
-      { x: 360, y: 376, w: 246, h: 24, type: "wall" },
-      { x: 794, y: 376, w: 246, h: 24, type: "wall" },
-      { x: 1120, y: 376, w: 252, h: 24, type: "wall" },
-      { x: 28, y: 500, w: 252, h: 24, type: "wall" },
-      { x: 360, y: 500, w: 246, h: 24, type: "wall" },
-      { x: 794, y: 500, w: 246, h: 24, type: "wall" },
-      { x: 1120, y: 500, w: 252, h: 24, type: "wall" },
-      { x: 606, y: 28, w: 24, h: 122, type: "wall" },
-      { x: 606, y: 230, w: 24, h: 146, type: "wall" },
-      { x: 606, y: 524, w: 24, h: 156, type: "wall" },
-      { x: 606, y: 760, w: 24, h: 112, type: "wall" },
-      { x: 770, y: 28, w: 24, h: 122, type: "wall" },
-      { x: 770, y: 230, w: 24, h: 146, type: "wall" },
-      { x: 770, y: 524, w: 24, h: 156, type: "wall" },
-      { x: 770, y: 760, w: 24, h: 112, type: "wall" },
+      // Murs asymétriques : trois pièces à gauche, trois à droite, reliées par des portes
+      { x: 480, y: 28, w: 24, h: 112, type: "wall" },   // 28→140
+      { x: 480, y: 220, w: 24, h: 400, type: "wall" },  // 220→620 (porte 140→220)
+      { x: 480, y: 700, w: 24, h: 172, type: "wall" },  // 700→872 (porte 620→700)
+      { x: 28, y: 380, w: 152, h: 24, type: "wall" },   // 28→180
+      { x: 260, y: 380, w: 220, h: 24, type: "wall" },  // 260→480 (porte 180→260)
+      { x: 28, y: 540, w: 302, h: 24, type: "wall" },   // 28→330
+      { x: 410, y: 540, w: 70, h: 24, type: "wall" },   // 410→480 (porte 330→410)
+      { x: 920, y: 28, w: 24, h: 92, type: "wall" },    // 28→120
+      { x: 920, y: 200, w: 24, h: 250, type: "wall" },  // 200→450 (porte 120→200)
+      { x: 920, y: 530, w: 24, h: 342, type: "wall" },  // 530→872 (porte 450→530)
+      { x: 944, y: 300, w: 176, h: 24, type: "wall" },  // 944→1120
+      { x: 1200, y: 300, w: 172, h: 24, type: "wall" }, // 1200→1372 (porte 1120→1200)
+      { x: 944, y: 600, w: 56, h: 24, type: "wall" },   // 944→1000
+      { x: 1080, y: 600, w: 292, h: 24, type: "wall" }, // 1080→1372 (porte 1000→1080)
+      { x: 504, y: 740, w: 76, h: 24, type: "wall" },   // 504→580
+      { x: 660, y: 740, w: 260, h: 24, type: "wall" },  // 660→920 (porte 580→660)
       // Coin nord-ouest
       { x: 60, y: 28, w: 200, h: 34, type: "shelf" },
       { x: 100, y: 150, w: 150, h: 56, type: "table" },
-      { x: 470, y: 80, w: 52, h: 52, type: "crate" },
-      { x: 440, y: 260, w: 44, h: 44, type: "pillar" },
+      { x: 400, y: 80, w: 52, h: 52, type: "crate" },
+      { x: 410, y: 250, w: 44, h: 44, type: "pillar" },
       // Coin nord-est
       { x: 1100, y: 28, w: 200, h: 34, type: "shelf" },
       { x: 1130, y: 150, w: 140, h: 56, type: "table" },
-      { x: 860, y: 80, w: 52, h: 52, type: "crate" },
+      { x: 800, y: 80, w: 52, h: 52, type: "crate" },
       { x: 850, y: 270, w: 44, h: 44, type: "statue" },
       // Coin sud-ouest
       { x: 120, y: 816, w: 170, h: 56, type: "fireplace" },
-      { x: 330, y: 580, w: 150, h: 54, type: "sofa" },
+      { x: 110, y: 580, w: 150, h: 54, type: "sofa" },
       { x: 80, y: 660, w: 120, h: 54, type: "table" },
-      { x: 460, y: 740, w: 52, h: 52, type: "crate" },
+      { x: 400, y: 760, w: 52, h: 52, type: "crate" },
       // Coin sud-est
       { x: 1120, y: 816, w: 170, h: 56, type: "fireplace" },
-      { x: 880, y: 580, w: 150, h: 54, type: "sofa" },
-      { x: 1140, y: 660, w: 120, h: 54, type: "table" },
-      { x: 920, y: 740, w: 52, h: 52, type: "crate" },
+      { x: 1100, y: 650, w: 150, h: 54, type: "sofa" },
+      { x: 1200, y: 720, w: 120, h: 54, type: "table" },
+      { x: 1000, y: 760, w: 52, h: 52, type: "crate" },
     ],
     spawns: {
       ghost: { x: 700, y: 450 },
@@ -355,52 +370,45 @@ const MAP_DEFS = {
       bgImage: "assets/backgrounds/catacombes.svg",
     },
     obstacles: [
-      // Murs : 8 salles + croix de couloirs centrale
-      { x: 856, y: 26, w: 24, h: 124, type: "wall" },
-      { x: 856, y: 230, w: 24, h: 186, type: "wall" },
-      { x: 856, y: 584, w: 24, h: 156, type: "wall" },
-      { x: 856, y: 820, w: 24, h: 154, type: "wall" },
-      { x: 1020, y: 26, w: 24, h: 124, type: "wall" },
-      { x: 1020, y: 230, w: 24, h: 186, type: "wall" },
-      { x: 1020, y: 584, w: 24, h: 156, type: "wall" },
-      { x: 1020, y: 820, w: 24, h: 154, type: "wall" },
-      { x: 26, y: 416, w: 144, h: 24, type: "wall" },
-      { x: 250, y: 416, w: 350, h: 24, type: "wall" },
-      { x: 680, y: 416, w: 200, h: 24, type: "wall" },
-      { x: 1020, y: 416, w: 160, h: 24, type: "wall" },
-      { x: 1260, y: 416, w: 370, h: 24, type: "wall" },
-      { x: 1710, y: 416, w: 164, h: 24, type: "wall" },
-      { x: 26, y: 560, w: 144, h: 24, type: "wall" },
-      { x: 250, y: 560, w: 350, h: 24, type: "wall" },
-      { x: 680, y: 560, w: 200, h: 24, type: "wall" },
-      { x: 1020, y: 560, w: 160, h: 24, type: "wall" },
-      { x: 1260, y: 560, w: 370, h: 24, type: "wall" },
-      { x: 1710, y: 560, w: 164, h: 24, type: "wall" },
-      { x: 420, y: 26, w: 24, h: 124, type: "wall" },
-      { x: 420, y: 230, w: 24, h: 186, type: "wall" },
-      { x: 420, y: 584, w: 24, h: 156, type: "wall" },
-      { x: 420, y: 820, w: 24, h: 154, type: "wall" },
-      { x: 1456, y: 26, w: 24, h: 124, type: "wall" },
-      { x: 1456, y: 230, w: 24, h: 186, type: "wall" },
-      { x: 1456, y: 584, w: 24, h: 156, type: "wall" },
-      { x: 1456, y: 820, w: 24, h: 154, type: "wall" },
+      // Murs asymétriques : aile ouest à trois pièces, centre, aile est à quatre pièces
+      { x: 520, y: 26, w: 24, h: 114, type: "wall" },   // 26→140
+      { x: 520, y: 220, w: 24, h: 220, type: "wall" },  // 220→440 (porte 140→220)
+      { x: 520, y: 440, w: 24, h: 80, type: "wall" },   // 440→520
+      { x: 520, y: 600, w: 24, h: 160, type: "wall" },  // 600→760 (porte 520→600)
+      { x: 520, y: 840, w: 24, h: 134, type: "wall" },  // 840→974 (porte 760→840)
+      { x: 26, y: 420, w: 174, h: 24, type: "wall" },   // 26→200
+      { x: 280, y: 420, w: 264, h: 24, type: "wall" },  // 280→544 (porte 200→280)
+      { x: 26, y: 680, w: 94, h: 24, type: "wall" },    // 26→120
+      { x: 200, y: 680, w: 344, h: 24, type: "wall" },  // 200→544 (porte 120→200)
+      { x: 544, y: 250, w: 216, h: 24, type: "wall" },  // 544→760
+      { x: 840, y: 250, w: 240, h: 24, type: "wall" },  // 840→1080 (porte 760→840)
+      { x: 544, y: 640, w: 396, h: 24, type: "wall" },  // 544→940
+      { x: 1020, y: 640, w: 60, h: 24, type: "wall" },  // 1020→1080 (porte 940→1020)
+      { x: 1080, y: 26, w: 24, h: 294, type: "wall" },  // 26→320
+      { x: 1080, y: 400, w: 24, h: 320, type: "wall" }, // 400→720 (porte 320→400)
+      { x: 1080, y: 800, w: 24, h: 174, type: "wall" }, // 800→974 (porte 720→800)
+      { x: 1104, y: 460, w: 196, h: 24, type: "wall" }, // 1104→1300
+      { x: 1390, y: 460, w: 484, h: 24, type: "wall" }, // 1390→1874 (porte 1300→1390)
+      { x: 1560, y: 26, w: 24, h: 94, type: "wall" },   // 26→120
+      { x: 1560, y: 200, w: 24, h: 440, type: "wall" }, // 200→640 (porte 120→200)
+      { x: 1560, y: 720, w: 24, h: 254, type: "wall" }, // 720→974 (porte 640→720)
       // Salle nord-ouest extérieure
       { x: 60, y: 26, w: 160, h: 32, type: "shelf" },
       { x: 100, y: 180, w: 130, h: 54, type: "table" },
       { x: 300, y: 300, w: 48, h: 48, type: "crate" },
       // Salle nord-ouest intérieure
       { x: 620, y: 26, w: 42, h: 42, type: "statue" },
-      { x: 500, y: 120, w: 44, h: 44, type: "pillar" },
+      { x: 560, y: 100, w: 44, h: 44, type: "pillar" },
       { x: 760, y: 120, w: 44, h: 44, type: "pillar" },
       { x: 580, y: 300, w: 120, h: 44, type: "table" },
       // Salle sud-ouest extérieure
       { x: 110, y: 916, w: 150, h: 52, type: "fireplace" },
-      { x: 240, y: 640, w: 130, h: 50, type: "sofa" },
+      { x: 240, y: 740, w: 130, h: 50, type: "sofa" },
       { x: 70, y: 760, w: 110, h: 52, type: "table" },
       // Salle sud-ouest intérieure
       { x: 640, y: 918, w: 42, h: 42, type: "statue" },
-      { x: 500, y: 660, w: 44, h: 44, type: "pillar" },
-      { x: 760, y: 660, w: 44, h: 44, type: "pillar" },
+      { x: 580, y: 690, w: 44, h: 44, type: "pillar" },
+      { x: 760, y: 690, w: 44, h: 44, type: "pillar" },
       { x: 640, y: 760, w: 48, h: 48, type: "crate" },
       // Salle nord-est intérieure
       { x: 1280, y: 26, w: 160, h: 32, type: "shelf" },
@@ -409,18 +417,18 @@ const MAP_DEFS = {
       { x: 1240, y: 280, w: 120, h: 44, type: "table" },
       // Salle nord-est extérieure
       { x: 1640, y: 26, w: 190, h: 32, type: "shelf" },
-      { x: 1580, y: 160, w: 130, h: 54, type: "table" },
+      { x: 1620, y: 180, w: 130, h: 54, type: "table" },
       { x: 1680, y: 300, w: 48, h: 48, type: "crate" },
       // Salle sud-est intérieure
       { x: 1160, y: 916, w: 150, h: 52, type: "fireplace" },
       { x: 1200, y: 640, w: 130, h: 50, type: "sofa" },
-      { x: 1060, y: 640, w: 110, h: 52, type: "table" },
+      { x: 1180, y: 720, w: 110, h: 52, type: "table" },
       { x: 1340, y: 820, w: 48, h: 48, type: "crate" },
       // Salle sud-est extérieure
       { x: 1620, y: 916, w: 150, h: 52, type: "fireplace" },
-      { x: 1520, y: 640, w: 130, h: 50, type: "sofa" },
+      { x: 1640, y: 620, w: 130, h: 50, type: "sofa" },
       { x: 1640, y: 760, w: 110, h: 52, type: "table" },
-      { x: 1540, y: 840, w: 48, h: 48, type: "crate" },
+      { x: 1780, y: 760, w: 48, h: 48, type: "crate" },
     ],
     spawns: {
       ghost: { x: 950, y: 500 },
@@ -473,9 +481,9 @@ function getSelectedMapId() {
 function hostSelectMap(id) {
   const m = getMapDef(id);
   if (!m) return false;
-  // Carte modifiable uniquement dans le menu ou le salon (pas en pleine partie).
-  if (phase !== "menu" && phase !== "room") return false;
-  // En salon, seul l'hôte peut changer de carte (un invité ne doit pas désynchroniser la salle).
+  // Carte modifiable dans le menu, le salon ou à la fin de partie (pas en pleine partie).
+  if (phase !== "menu" && phase !== "room" && phase !== "over") return false;
+  // En salon ou en fin de partie, seul l'hôte peut changer de carte (un invité ne doit pas désynchroniser la salle).
   if (phase !== "menu" && !isHost) return false;
   selectedMapId = id;
   setActiveMap(id);
@@ -524,12 +532,12 @@ function getTrackerSpawn(i = 0, n = 1) {
 }
 
 /* ---------------- Personnages ---------------- */
-const CHAR_ORDER = ["luigi", "mario", "waluigi", "wario"];
+const CHAR_ORDER = ["leo", "mina", "nino", "zoe"];
 const CHARACTERS = {
-  luigi:   { color: "#2fae5b", label: "Luigi" },
-  mario:   { color: "#e03131", label: "Mario" },
-  waluigi: { color: "#b06cff", label: "Waluigi" },
-  wario:   { color: "#ffd45e", label: "Wario" },
+  leo:  { color: "#2fae5b", label: "Léo" },
+  mina: { color: "#e03131", label: "Mina" },
+  nino: { color: "#b06cff", label: "Nino" },
+  zoe:  { color: "#ffd45e", label: "Zoé" },
 };
 const GHOST_COLOR = "#ffd45e";
 
@@ -542,6 +550,7 @@ let ghostId = null;              // id du joueur Fantôme (hôte ou invité apr�
 let ghostName = "";
 let ghostHealth = GHOST_HP, ghostMaxHealth = GHOST_HP;
 let timeLeft = MATCH_TIME;
+let startCountdown = 0;          // > 0 : manche en compte à rebours (jeu gelé), synchronisé par l'hôte
 let revealedT = 0;
 // état du fantôme vu par les Traqueurs (reçu via le réseau)
 let ghostVisible = false, ghostX = 0, ghostY = 0, ghostDashing = false, ghostCharging = false, ghostMega = false;
@@ -597,6 +606,8 @@ const roomCodeVal = $("roomCodeVal"), muteBtn = $("muteBtn"), leaveBtn = $("leav
 const proximityWrap = $("proximityWrap"), proxFill = $("proxFill"), chargeWarn = $("chargeWarn");
 const waitOverlay = $("waitOverlay"), waitTitle = $("waitTitle"), waitMsg = $("waitMsg"),
       waitPlayers = $("waitPlayers"), startBtn = $("startBtn");
+const countdownOverlay = $("countdownOverlay"), countdownRole = $("countdownRole"),
+      countdownNum = $("countdownNum"), countdownHint = $("countdownHint");
 const overOverlay = $("overOverlay"), overTitle = $("overTitle"), overMsg = $("overMsg"),
       rematchBtn = $("rematchBtn"), menuBtn = $("menuBtn");
 const playerList = $("playerList");
@@ -709,13 +720,16 @@ function isFreeSpot(x, y, radius = 22) {
   }
   return true;
 }
-/* Pousse un cercle (pos.x, pos.y, rayon) hors des obstacles et des murs */
-function resolveObstacles(pos, radius = PLAYER_RADIUS) {
+/* Pousse un cercle (pos.x, pos.y, rayon) hors des obstacles et des murs.
+   ignoreWalls = true : le Fantôme traverse les murs intérieurs (type "wall")
+   mais reste bloqué par les meubles et les bords du manoir. */
+function resolveObstacles(pos, radius = PLAYER_RADIUS, ignoreWalls = false) {
   pos.x = clamp(pos.x, WALL + radius, WORLD_W - WALL - radius);
   pos.y = clamp(pos.y, WALL + radius, WORLD_H - WALL - radius);
   for (let iter = 0; iter < 3; iter++) {
     let hit = false;
     for (const o of OBSTACLES) {
+      if (ignoreWalls && o.type === "wall") continue;
       const cx = clamp(pos.x, o.x, o.x + o.w);
       const cy = clamp(pos.y, o.y, o.y + o.h);
       let dx = pos.x - cx, dy = pos.y - cy;
