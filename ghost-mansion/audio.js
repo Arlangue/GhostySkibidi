@@ -1061,6 +1061,15 @@
       vBell(sfxBus, t, mtof(74), { gain: 0.055, dur: 0.7, ratio: 2.0, index: 1.0, hum: 0.25, pan: -0.15 });
       vBell(sfxBus, t + 0.12, mtof(81), { gain: 0.06, dur: 0.9, ratio: 2.0, index: 1.0, hum: 0.25, pan: 0.15 });
       vBlip(sfxBus, t, 200, 300, 0.25, { types: ["triangle", "sine"], mix: [0.8, 0.5], gain: 0.055, attack: 0.03 });
+    } },
+    ghostHeal: { throttle: 120, fn: function (t) {
+      // soin du Fantôme : carillon doux et ascendant (mi mineur → sol), plus feutré que la batterie dorée
+      [72, 76, 79].forEach(function (m, i) {
+        vBell(sfxBus, t + i * 0.075, mtof(m), { gain: 0.07 + i * 0.006, dur: 0.85, ratio: 2.4, index: 0.95, hum: 0.22, pan: i === 1 ? 0.16 : -0.14 });
+      });
+      vBell(sfxBus, t + 0.24, mtof(84), { gain: 0.05, dur: 1.0, ratio: 3.0, index: 0.9, pan: 0.1 });
+      vBlip(sfxBus, t, 196, 294, 0.3, { types: ["sine", "triangle"], mix: [0.9, 0.4], gain: 0.06, attack: 0.04 });
+      vNoise(sfxBus, t + 0.04, 0.42, { type: "bandpass", f0: 1500, f1: 2300, q: 0.7, gain: 0.024, attack: 0.14, freqDur: 0.6 });
     } }
   };
   const SFX_ALIASES = {
@@ -1078,6 +1087,7 @@
     faint: "trackerDown", fainted: "trackerDown", downed: "trackerDown", trackerFaint: "trackerDown", knockout: "trackerDown",
     revived: "revive", wake: "revive", trackerRevive: "revive",
     battery: "goldenBattery", golden: "goldenBattery", goldenBatteryPickup: "goldenBattery", batteryPickup: "goldenBattery",
+    heal: "ghostHeal", ghostPickup: "ghostHeal", ghostHealPickup: "ghostHeal", healPickup: "ghostHeal", pickupHeal: "ghostHeal",
     flash: "lightFlash", reveal: "lightFlash", lightReveal: "lightFlash", flashReveal: "lightFlash",
     swap: "roleSwap", roleSwapped: "roleSwap", roleswap: "roleSwap",
     cooking: "megaCooking", mega: "megaCooking", megaCookingPickup: "megaCooking", megaCook: "megaCooking", buff: "megaCooking",

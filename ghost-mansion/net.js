@@ -213,6 +213,8 @@ function handleHostData(d) {
     if (d.kind === "pickup") onGoldenPickupEvent(d); else onGoldenSpawnEvent(d);
   } else if (d.type === "mega") {
     if (d.kind === "pickup") onMegaPickupEvent(d); else onMegaSpawnEvent(d);
+  } else if (d.type === "heal") {
+    if (d.kind === "pickup") onGhostHealPickupEvent(d);
   } else if (d.type === "swapOffer") {
     pendingSwapOffer = { fromId: d.fromId, fromName: d.fromName };
     updateSwapOfferUI();
@@ -278,6 +280,7 @@ function backToLobby() {
   for (const k in players) delete players[k];
   vortexRings.length = 0; popups.length = 0;
   goldenBatteries.length = 0; goldenNextId = 1; goldenSpawnCd = 0;
+  ghostHeals.length = 0; ghostHealNextId = 1; ghostHealSpawnCd = 0;
   megaItem = null; megaRespawnCd = 0;
   lightFlashCd = 0; lightFlashReveal = 0; flashScreenT = 0; flashBeaconT = 0;
   ghostVisible = false; ghostCharging = false; ghostMega = false;

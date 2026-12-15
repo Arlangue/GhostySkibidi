@@ -564,7 +564,7 @@ function renderControlsHint(me) {
     : "esquive";
   const swapLabel = isGhost ? "échanger avec un Traqueur" : "échanger avec le Fantôme";
   const extra = isGhost
-    ? "<div>Ramasse le 🍗 Mega Cooking (vitesse + talents boostés)</div>"
+    ? "<div>Ramasse les 💚 orbes de soin (rendent de la vie) et le 🍗 Mega Cooking (vitesse + talents boostés)</div>"
     : "<div>Éclairer un coéquipier assommé : le réveiller</div>" +
       "<div>Ramasse les ✨ batteries dorées et le 🍗 Mega Cooking !</div>";
   const html =

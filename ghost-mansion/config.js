@@ -8,6 +8,7 @@ let WORLD_W = 1600, WORLD_H = 1000, WALL = 26;     // grands manoirs (défini pa
 const MOVE_SPEED = 200;
 const MATCH_TIME = 300;          // 5 minutes
 const GHOST_HP = 100;
+const GHOST_HP_PER_TRACKER = 50; // vie supplémentaire par Traqueur au-delà du premier (1→100, 2→150, 3→200, 4→250)
 const TRACKER_DPS = 14;          // dégâts/seconde quand la lumière touche
 const FLASH_RANGE = 250, CONE_HALF = 0.5;
 const REVIVE_RANGE = 90, REVIVE_TIME = 1.6;
@@ -32,6 +33,17 @@ const GOLDEN_BATTERY_BUFF = 8, GOLDEN_PICKUP_RADIUS = 30;
 /* Easter egg « Mega Cooking » */
 const MEGA_COOKING_BUFF = 12, MEGA_SPEED_MULT = 1.3, MEGA_PICKUP_RADIUS = 34;
 const MEGA_RESPAWN_MIN = 28, MEGA_RESPAWN_MAX = 42;
+
+/* Petits soins du Fantôme (orbes d'énergie vitale) */
+const GHOST_HEAL_MAX = 3;
+const GHOST_HEAL_AMOUNT = 16;
+const GHOST_HEAL_SPAWN_MIN = 7, GHOST_HEAL_SPAWN_MAX = 12;
+const GHOST_HEAL_PICKUP_RADIUS = 28;
+
+/* Vie du Fantôme selon le nombre de Traqueurs (au moins 1) */
+function computeGhostMaxHealth(trackerCount) {
+  return GHOST_HP + GHOST_HP_PER_TRACKER * Math.max(0, (Number(trackerCount) || 1) - 1);
+}
 
 /* ---------------- Obstacles du manoir (collisions AABB) ---------------- */
 let OBSTACLES = [
@@ -84,6 +96,13 @@ let OBSTACLES = [
 const MAP_DEFS = {
   manoir: {
     id: "manoir", name: "Manoir Hanté", w: 1600, h: 1000, wall: 26,
+    theme: {
+      bgTop: "#120a24", bgBottom: "#2b1748", bgGlow: "rgba(120,70,210,0.22)",
+      floorA: "#1b1030", floorB: "#241646",
+      wall: "#2a1a4a", wallEdge: "rgba(120,90,200,0.40)", wallTrim: "rgba(170,140,240,0.16)",
+      wallInner: "rgba(80,50,150,0.45)", wallOutline: "rgba(60,35,120,0.9)",
+      fog: ["#6a4bd8", "#2f8f9e"], vignette: "rgba(0,0,0,0.55)",
+    },
     obstacles: OBSTACLES,
     spawns: {
       ghost: { x: 800, y: 500 },
@@ -110,6 +129,13 @@ const MAP_DEFS = {
   },
   cave: {
     id: "cave", name: "Cave Voûtée", w: 1800, h: 920, wall: 30,
+    theme: {
+      bgTop: "#0b171b", bgBottom: "#1c3530", bgGlow: "rgba(60,190,170,0.18)",
+      floorA: "#152428", floorB: "#1d3236",
+      wall: "#28323a", wallEdge: "rgba(110,200,185,0.38)", wallTrim: "rgba(170,235,220,0.14)",
+      wallInner: "rgba(50,105,105,0.50)", wallOutline: "rgba(40,75,78,0.9)",
+      fog: ["#2f9e8f", "#3a7a54"], vignette: "rgba(0,10,8,0.58)",
+    },
     obstacles: [
       // Paroi ouest
       { x: 120, y: 30, w: 300, h: 48, type: "shelf" },
@@ -271,6 +297,8 @@ const goldenBatteries = [];      // {id, x, y}
 let goldenNextId = 1, goldenSpawnCd = 0;
 let megaItem = null;             // {x, y} ou null
 let megaRespawnCd = 0;
+const ghostHeals = [];           // {id, x, y} — petits soins réservés au Fantôme
+let ghostHealNextId = 1, ghostHealSpawnCd = 0;
 
 // Synchronisation des téléportations (début de manche, échange de rôle)
 let posEpoch = 0, worldEpoch = -1;
@@ -336,6 +364,58 @@ function inCone(px, py, aim, gx, gy, range) {
   if (dist(px, py, gx, gy) > range) return false;
   const a = Math.atan2(gy - py, gx - px);
   return Math.abs(angDiff(a, aim)) <= CONE_HALF;
+}
+/* Test segment / rectangle (AABB) par l'algorithme de Liang-Barsky */
+function segmentIntersectsRect(x1, y1, x2, y2, r) {
+  let t0 = 0, t1 = 1;
+  const dx = x2 - x1, dy = y2 - y1;
+  const p = [-dx, dx, -dy, dy];
+  const q = [x1 - r.x, r.x + r.w - x1, y1 - r.y, r.y + r.h - y1];
+  for (let i = 0; i < 4; i++) {
+    if (p[i] === 0) {
+      if (q[i] < 0) return false;
+    } else {
+      const t = q[i] / p[i];
+      if (p[i] < 0) { if (t > t1) return false; if (t > t0) t0 = t; }
+      else { if (t < t0) return false; if (t < t1) t1 = t; }
+    }
+  }
+  return t0 <= t1;
+}
+/* Ligne de vue : la lumière est bloquée par les obstacles (murs, meubles, colonnes...) */
+function hasLineOfSight(x1, y1, x2, y2) {
+  for (let i = 0; i < OBSTACLES.length; i++) {
+    if (segmentIntersectsRect(x1, y1, x2, y2, OBSTACLES[i])) return false;
+  }
+  return true;
+}
+/* Distance parcourue par un rayon avant de heurter un obstacle (ou maxDist) */
+function raycastObstacles(ox, oy, angle, maxDist) {
+  const dx = Math.cos(angle), dy = Math.sin(angle);
+  let best = maxDist;
+  for (let i = 0; i < OBSTACLES.length; i++) {
+    const r = OBSTACLES[i];
+    // Slab method sur le rayon
+    let tmin = 0, tmax = best;
+    if (Math.abs(dx) < 1e-8) {
+      if (ox < r.x || ox > r.x + r.w) continue;
+    } else {
+      let t1 = (r.x - ox) / dx, t2 = (r.x + r.w - ox) / dx;
+      if (t1 > t2) { const tmp = t1; t1 = t2; t2 = tmp; }
+      tmin = Math.max(tmin, t1); tmax = Math.min(tmax, t2);
+      if (tmin > tmax) continue;
+    }
+    if (Math.abs(dy) < 1e-8) {
+      if (oy < r.y || oy > r.y + r.h) continue;
+    } else {
+      let t1 = (r.y - oy) / dy, t2 = (r.y + r.h - oy) / dy;
+      if (t1 > t2) { const tmp = t1; t1 = t2; t2 = tmp; }
+      tmin = Math.max(tmin, t1); tmax = Math.min(tmax, t2);
+      if (tmin > tmax) continue;
+    }
+    if (tmin >= 0 && tmin < best) best = tmin;
+  }
+  return best;
 }
 function generateCode() {
   const chars = "ABCDEFGHJKLMNPQRSTUVWXYZ23456789";
@@ -474,3 +554,4 @@ const sfxMegaSpawn = () => playSfx("megaSpawn");
 const sfxSwap = () => playSfx("roleSwap");
 const sfxCharge = () => playSfx("vortexCharge");
 const sfxReady = () => playSfx("ready");
+const sfxHeal = () => playSfx("ghostHeal");

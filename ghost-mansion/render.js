@@ -57,10 +57,81 @@ function getActiveMapDef() {
   return null;
 }
 
-function drawFloorChecker() {
+/* Thème visuel de la carte active (couleurs de fond, sol, murs, brouillard, vignette).
+   Repli sur la palette historique du manoir si la carte ne définit pas de thème. */
+function getMapTheme() {
+  const map = getActiveMapDef();
+  const th = (map && map.theme && typeof map.theme === "object") ? map.theme : {};
+  return {
+    bgTop: th.bgTop || "#120a24",
+    bgBottom: th.bgBottom || "#2b1748",
+    bgGlow: th.bgGlow || "rgba(120,70,210,0.22)",
+    floorA: th.floorA || "#1b1030",
+    floorB: th.floorB || "#221440",
+    wall: th.wall || "#2a1a4a",
+    wallEdge: th.wallEdge || "rgba(120,90,200,0.4)",
+    wallTrim: th.wallTrim || "rgba(170,140,240,0.16)",
+    wallInner: th.wallInner || "rgba(80,50,150,0.45)",
+    wallOutline: th.wallOutline || "rgba(60,35,120,0.9)",
+    fog: (Array.isArray(th.fog) && th.fog.length >= 2 && th.fog[0] && th.fog[1])
+      ? [th.fog[0], th.fog[1]] : ["#6a4bd8", "#2f8f9e"],
+    vignette: th.vignette || "rgba(0,0,0,0.55)",
+  };
+}
+
+/* Multiplie l'alpha d'une couleur CSS (rgba/rgb/hex) ; renvoie la couleur telle quelle si non reconnue. */
+function themeColorAlpha(color, mul) {
+  const s = String(color || "");
+  const m = s.match(/rgba?\(([^)]+)\)/);
+  if (m) {
+    const p = m[1].split(",").map((v) => parseFloat(v));
+    if (p.length >= 3 && p.every((v) => Number.isFinite(v))) {
+      const a = p.length >= 4 ? p[3] : 1;
+      return `rgba(${p[0]},${p[1]},${p[2]},${clamp(a * mul, 0, 1)})`;
+    }
+    return s;
+  }
+  if (s[0] === "#" && (s.length === 7 || s.length === 4)) return hexA(s.length === 4 ? "#" + s[1] + s[1] + s[2] + s[2] + s[3] + s[3] : s, clamp(mul, 0, 1));
+  return s;
+}
+
+/* Fond de carte : dégradé vertical + halos doux propres au thème (identité visuelle par carte). */
+function drawMapBackground(theme) {
+  ctx.save();
+  const g = ctx.createLinearGradient(0, 0, 0, WORLD_H);
+  g.addColorStop(0, theme.bgTop);
+  g.addColorStop(1, theme.bgBottom);
+  ctx.fillStyle = g;
+  ctx.fillRect(0, 0, WORLD_W, WORLD_H);
+  // deux grands halos elliptiques (~30% et ~70%) pour donner du relief au fond
+  const glows = [
+    { fx: 0.3, fy: 0.32, rx: Math.max(120, WORLD_W * 0.42), ry: Math.max(100, WORLD_H * 0.52) },
+    { fx: 0.72, fy: 0.7, rx: Math.max(110, WORLD_W * 0.38), ry: Math.max(90, WORLD_H * 0.46) },
+  ];
+  for (let i = 0; i < glows.length; i++) {
+    const gl = glows[i];
+    ctx.save();
+    ctx.translate(WORLD_W * gl.fx, WORLD_H * gl.fy);
+    ctx.scale(1, gl.ry / gl.rx);
+    const rg = ctx.createRadialGradient(0, 0, 0, 0, 0, gl.rx);
+    rg.addColorStop(0, theme.bgGlow);
+    rg.addColorStop(0.55, themeColorAlpha(theme.bgGlow, 0.5));
+    rg.addColorStop(1, themeColorAlpha(theme.bgGlow, 0));
+    ctx.fillStyle = rg;
+    ctx.beginPath(); ctx.arc(0, 0, gl.rx, 0, Math.PI * 2); ctx.fill();
+    ctx.restore();
+  }
+  ctx.restore();
+}
+
+function drawFloorChecker(theme) {
+  theme = theme || getMapTheme();
   const tile = 48;
   const cols = Math.ceil(WORLD_W / tile), rows = Math.ceil(WORLD_H / tile);
-  const colors = ["#1b1030", "#221440"];
+  const colors = [theme.floorA, theme.floorB];
+  ctx.save();
+  // légère transparence : le dégradé/halos du fond restent visibles à travers le damier
+  ctx.globalAlpha = 0.82;
   for (let pass = 0; pass < 2; pass++) {
     ctx.fillStyle = colors[pass];
     ctx.beginPath();
@@ -72,6 +143,7 @@ function drawFloorChecker() {
     }
     ctx.fill();
   }
+  ctx.restore();
 }
 
 function drawRug(r) {
@@ -147,22 +219,26 @@ function drawBeamDecor(b) {
   ctx.restore();
 }
 
-function drawWalls() {
-  ctx.fillStyle = "#2a1a4a";
+function drawWalls(theme) {
+  theme = theme || getMapTheme();
+  ctx.fillStyle = theme.wall;
   ctx.fillRect(0, 0, WORLD_W, WALL);
   ctx.fillRect(0, WORLD_H - WALL, WORLD_W, WALL);
   ctx.fillRect(0, 0, WALL, WORLD_H);
   ctx.fillRect(WORLD_W - WALL, 0, WALL, WORLD_H);
-  ctx.strokeStyle = "rgba(120,90,200,0.4)";
+  ctx.strokeStyle = theme.wallEdge;
   ctx.lineWidth = 2;
   ctx.strokeRect(WALL, WALL, Math.max(0, WORLD_W - 2 * WALL), Math.max(0, WORLD_H - 2 * WALL));
   // moulures discrètes pour donner du relief aux murs
-  ctx.strokeStyle = "rgba(170,140,240,0.16)";
+  ctx.strokeStyle = theme.wallTrim;
   ctx.lineWidth = 1.5;
   const inset = Math.max(4, WALL * 0.3);
   if (WALL - inset > 1) ctx.strokeRect(WALL - inset, WALL - inset, WORLD_W - 2 * (WALL - inset), WORLD_H - 2 * (WALL - inset));
-  ctx.strokeStyle = "rgba(80,50,150,0.45)";
+  ctx.strokeStyle = theme.wallInner;
   ctx.strokeRect(1, 1, Math.max(0, WORLD_W - 2), Math.max(0, WORLD_H - 2));
+  ctx.strokeStyle = theme.wallOutline;
+  ctx.lineWidth = 2;
+  ctx.strokeRect(0, 0, WORLD_W, WORLD_H);
 }
 
 /* --- Obstacles : le visuel reprend exactement la boîte de collision { x, y, w, h, type } --- */
@@ -402,9 +478,12 @@ function drawTorch(tc) {
 
 function drawMansion() {
   const map = getActiveMapDef();
+  const theme = getMapTheme();
   const decor = (map && map.decor && typeof map.decor === "object") ? map.decor : {};
-  // 1. sol en damier
-  drawFloorChecker();
+  // 0. fond de carte (dégradé + halos du thème)
+  drawMapBackground(theme);
+  // 1. sol en damier (teinté par le thème, légèrement translucide)
+  drawFloorChecker(theme);
   // 2. tapis (decor.rugs, sinon tapis central de repli dimensionné sur le monde)
   const rugs = Array.isArray(decor.rugs) ? decor.rugs : [];
   if (rugs.length) {
@@ -421,7 +500,7 @@ function drawMansion() {
   const beams = Array.isArray(decor.beams) ? decor.beams : [];
   for (let i = 0; i < beams.length; i++) drawBeamDecor(beams[i]);
   // 4. murs
-  drawWalls();
+  drawWalls(theme);
   // 5. obstacles (les visuels correspondent aux colliders OBSTACLES)
   const obs = (typeof OBSTACLES !== "undefined" && Array.isArray(OBSTACLES))
     ? OBSTACLES : (map && Array.isArray(map.obstacles) ? map.obstacles : []);
@@ -434,10 +513,44 @@ function drawMansion() {
   const inner = Math.min(WORLD_W, WORLD_H) * 0.12;
   const outer = Math.hypot(WORLD_W, WORLD_H) * 0.56;
   const vg = ctx.createRadialGradient(cx, cy, inner, cx, cy, outer);
-  vg.addColorStop(0, "rgba(0,0,0,0)");
-  vg.addColorStop(1, "rgba(0,0,0,0.55)");
+  vg.addColorStop(0, themeColorAlpha(theme.vignette, 0));
+  vg.addColorStop(1, theme.vignette);
   ctx.fillStyle = vg;
   ctx.fillRect(0, 0, WORLD_W, WORLD_H);
+}
+
+/* Polygone de lumière : échantillonne des rayons dans le cône et s'arrête au premier obstacle
+   (raycastObstacles) et aux murs intérieurs, pour que la lumière ne traverse rien. */
+function buildLightPolygon(x, y, aim, range, halfAngle) {
+  const steps = clamp(Math.round(range / 5), 40, 56);
+  const pts = [];
+  const lo = aim - halfAngle, hi = aim + halfAngle;
+  const minX = WALL + 2, maxX = Math.max(minX, WORLD_W - WALL - 2);
+  const minY = WALL + 2, maxY = Math.max(minY, WORLD_H - WALL - 2);
+  const hasRay = typeof raycastObstacles === "function";
+  for (let i = 0; i <= steps; i++) {
+    const a = lo + (hi - lo) * (i / steps);
+    let d = range;
+    if (hasRay) {
+      try { d = Math.min(d, raycastObstacles(x, y, a, range)); } catch (e) {}
+    }
+    pts.push({
+      x: clamp(x + Math.cos(a) * d, minX, maxX),
+      y: clamp(y + Math.sin(a) * d, minY, maxY),
+    });
+  }
+  return pts;
+}
+
+/* Trace et remplit le cône de lumière découpé par les obstacles. */
+function drawLightCone(x, y, aim, range, grad) {
+  const pts = buildLightPolygon(x, y, aim, range, CONE_HALF);
+  ctx.fillStyle = grad;
+  ctx.beginPath();
+  ctx.moveTo(x, y);
+  for (let i = 0; i < pts.length; i++) ctx.lineTo(pts[i].x, pts[i].y);
+  ctx.closePath();
+  ctx.fill();
 }
 
 function drawTracker(p) {
@@ -448,12 +561,7 @@ function drawTracker(p) {
     const grad = ctx.createRadialGradient(x, y, 10, x, y, FLASH_RANGE);
     grad.addColorStop(0, "rgba(255,240,180,0.35)");
     grad.addColorStop(1, "rgba(255,240,180,0)");
-    ctx.fillStyle = grad;
-    ctx.beginPath();
-    ctx.moveTo(x, y);
-    ctx.arc(x, y, FLASH_RANGE, p.aim - CONE_HALF, p.aim + CONE_HALF);
-    ctx.closePath();
-    ctx.fill();
+    drawLightCone(x, y, p.aim, FLASH_RANGE, grad);
   }
   // ombre
   ctx.fillStyle = "rgba(0,0,0,0.35)";
@@ -561,7 +669,7 @@ const fxState = {
   trailAcc: 0, wispAcc: 0, beamAcc: {}, sidestepAcc: {}, chargeAcc: 0, hitSparkAcc: 0,
   hpTrail: 1, hpTrailHold: 0, hpShakeT: 0, trailWidth: -1,
   contactOn: false,
-  fogSprites: null,
+  fogSprites: null, fogSpritesKey: null,
 };
 
 function fxReduced() {
@@ -1098,7 +1206,12 @@ function fxGhostPath(x, y, size) {
 
 function fxDrawAmbient() {
   const t = fxState.t;
-  if (!fxState.fogSprites) fxState.fogSprites = [fxFogSprite("#6a4bd8"), fxFogSprite("#2f8f9e")];
+  const theme = getMapTheme();
+  const fogKey = theme.fog[0] + "|" + theme.fog[1];
+  if (!fxState.fogSprites || fxState.fogSpritesKey !== fogKey) {
+    fxState.fogSprites = [fxFogSprite(theme.fog[0]), fxFogSprite(theme.fog[1])];
+    fxState.fogSpritesKey = fogKey;
+  }
   if (fxReduced()) return;
   const f1 = fxState.fogSprites[0], f2 = fxState.fogSprites[1];
   ctx.save();
@@ -1228,12 +1341,65 @@ function drawMegaCookingIcon(x, y, pul) {
   ctx.restore();
 }
 
+/* Icône de soin du Fantôme (orbe d'énergie vitale verte/cyan avec un « + ») :
+   procédurale et toujours lisible, même en mode effets réduits. */
+function drawGhostHealIcon(x, y, pul) {
+  ctx.save();
+  ctx.translate(x, y);
+  const p = (typeof pul === "number" && Number.isFinite(pul)) ? clamp(pul, 0, 1) : 0.5;
+  // marqueur au sol
+  ctx.fillStyle = "rgba(8,30,22,0.45)";
+  ctx.beginPath(); ctx.ellipse(0, 11, 18, 7, 0, 0, Math.PI * 2); ctx.fill();
+  ctx.strokeStyle = "rgba(70,224,122,0.6)";
+  ctx.lineWidth = 2;
+  ctx.beginPath(); ctx.ellipse(0, 11, 19 + p * 2, 7.5 + p * 0.8, 0, 0, Math.PI * 2); ctx.stroke();
+  // halo doux
+  const halo = ctx.createRadialGradient(0, -2, 2, 0, -2, 26 + p * 6);
+  halo.addColorStop(0, `rgba(90,230,190,${0.34 + 0.18 * p})`);
+  halo.addColorStop(0.5, "rgba(70,224,122,0.14)");
+  halo.addColorStop(1, "rgba(70,224,122,0)");
+  ctx.fillStyle = halo;
+  ctx.beginPath(); ctx.arc(0, -2, 26 + p * 6, 0, Math.PI * 2); ctx.fill();
+  // orbe d'énergie (vert → cyan)
+  const orbR = 11 + p * 1.6;
+  const orb = ctx.createRadialGradient(-3, -5, 1, 0, -2, orbR);
+  orb.addColorStop(0, "#eafff2");
+  orb.addColorStop(0.45, "#6ff0b0");
+  orb.addColorStop(1, "#1f9e8f");
+  ctx.fillStyle = orb;
+  ctx.beginPath(); ctx.arc(0, -2, orbR, 0, Math.PI * 2); ctx.fill();
+  ctx.strokeStyle = "rgba(12,60,48,0.75)";
+  ctx.lineWidth = 1.6;
+  ctx.stroke();
+  // reflet
+  ctx.fillStyle = "rgba(255,255,255,0.65)";
+  ctx.beginPath(); ctx.ellipse(-3.5, -6, 3.4, 2.1, -0.5, 0, Math.PI * 2); ctx.fill();
+  // croix « + » lisible
+  const arm = 5.4 + p * 0.8, th = 2.8;
+  ctx.fillStyle = "#ffffff";
+  ctx.strokeStyle = "rgba(10,60,48,0.65)";
+  ctx.lineWidth = 1.2;
+  ctx.beginPath();
+  ctx.rect(-th / 2, -2 - arm, th, arm * 2);
+  ctx.rect(-arm, -2 - th / 2, arm * 2, th);
+  ctx.fill();
+  ctx.stroke();
+  // petites étincelles orbitales
+  for (let i = 0; i < 2; i++) {
+    const a = (p * 3.2) + i * Math.PI;
+    const sx = Math.cos(a) * 15, sy = -2 + Math.sin(a) * 9;
+    drawSparkle(sx, sy, 2 + p * 1.1, i === 0 ? "#b8ffe0" : "#8ef0e0");
+  }
+  ctx.restore();
+}
+
 function fxDrawPickupGlow() {
   const t = fxState.t;
   const reduced = !!fxReduced();
   const hasGolden = typeof goldenBatteries !== "undefined" && goldenBatteries && goldenBatteries.length > 0;
   const hasMega = typeof megaItem !== "undefined" && !!megaItem;
-  if (!hasGolden && !hasMega) return;
+  const hasHeals = typeof ghostHeals !== "undefined" && ghostHeals && ghostHeals.length > 0;
+  if (!hasGolden && !hasMega && !hasHeals) return;
   ctx.save();
   if (!reduced) {
     // halos lumineux animés (désactivés en mode réduit)
@@ -1255,6 +1421,16 @@ function fxDrawPickupGlow() {
       ctx.globalAlpha = 0.5 + 0.3 * pul;
       ctx.drawImage(fxGlowSprite(FX_ORANGE), megaItem.x - s / 2, megaItem.y - s / 2, s, s);
     }
+    if (hasHeals) {
+      for (let i = 0; i < ghostHeals.length; i++) {
+        const h = ghostHeals[i];
+        if (!h) continue;
+        const pul = 0.5 + 0.5 * Math.sin(t * 3.8 + i * 2.1 + h.x * 0.01);
+        const s = 50 + pul * 16;
+        ctx.globalAlpha = 0.42 + 0.26 * pul;
+        ctx.drawImage(fxGlowSprite(FX_GREEN), h.x - s / 2, h.y - s / 2, s, s);
+      }
+    }
     ctx.restore();
   }
   // icônes lisibles dans tous les cas (y compris effets réduits)
@@ -1269,6 +1445,14 @@ function fxDrawPickupGlow() {
   if (hasMega) {
     const pul = reduced ? 0.4 : (0.5 + 0.5 * Math.sin(t * 3.4 + 1.1));
     drawMegaCookingIcon(megaItem.x, megaItem.y, pul);
+  }
+  if (hasHeals) {
+    for (let i = 0; i < ghostHeals.length; i++) {
+      const h = ghostHeals[i];
+      if (!h) continue;
+      const pul = reduced ? 0.4 : (0.5 + 0.5 * Math.sin(t * 3.8 + i * 2.1 + h.x * 0.01));
+      drawGhostHealIcon(h.x, h.y, pul);
+    }
   }
   ctx.restore();
 }
@@ -1289,12 +1473,7 @@ function fxDrawBeams() {
     grad.addColorStop(0, `rgba(255,240,180,${0.22 * f})`);
     grad.addColorStop(0.5, `rgba(255,226,150,${0.09 * f})`);
     grad.addColorStop(1, "rgba(255,226,150,0)");
-    ctx.fillStyle = grad;
-    ctx.beginPath();
-    ctx.moveTo(x, y);
-    ctx.arc(x, y, range, p.aim - CONE_HALF, p.aim + CONE_HALF);
-    ctx.closePath();
-    ctx.fill();
+    drawLightCone(x, y, p.aim, range, grad);
     const hs = 46 + 6 * f;
     const hx = x + Math.cos(p.aim) * 12, hy = y + Math.sin(p.aim) * 12;
     ctx.globalAlpha = 0.7;

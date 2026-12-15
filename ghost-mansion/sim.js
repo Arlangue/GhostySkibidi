@@ -33,7 +33,7 @@ function hostSimulate(dt) {
   let lit = false;
   for (const t of trackers) {
     if (t.fainted || !t.shining || t.battery <= 0) continue;
-    if (inCone(t.x, t.y, t.aim, gp.x, gp.y, FLASH_RANGE)) {
+    if (inCone(t.x, t.y, t.aim, gp.x, gp.y, FLASH_RANGE) && hasLineOfSight(t.x, t.y, gp.x, gp.y)) {
       ghostHealth -= TRACKER_DPS * dt;
       lit = true;
     }
@@ -70,6 +70,7 @@ function hostSimulate(dt) {
   // Objets au sol
   updateGoldenBatteries(dt, trackers);
   updateMegaCooking(dt);
+  updateGhostHeals(dt, gp);
 
   // Conditions de fin
   if (ghostHealth <= 0) { endMatch("trackers", "Le Fantôme Or a été vaincu par la lumière !"); return; }
@@ -126,6 +127,49 @@ function onGoldenPickupEvent(ev) {
   popups.push({ x: ev.x, y: ev.y, text: "✨ Batterie dorée !", life: 1.3, color: "#ffd45e" });
   sfxGolden();
   if (ev.id === myId) showToast("✨ Batterie dorée : lampe à 100 % sans consommation pendant " + GOLDEN_BATTERY_BUFF + " s !");
+}
+
+/* ----- Petits soins verts (réservés au Fantôme Or) ----- */
+function updateGhostHeals(dt, gp) {
+  ghostHealSpawnCd -= dt;
+  if (ghostHealSpawnCd <= 0) {
+    if (ghostHeals.length < GHOST_HEAL_MAX) spawnGhostHeal(true);
+    ghostHealSpawnCd = rand(GHOST_HEAL_SPAWN_MIN, GHOST_HEAL_SPAWN_MAX);
+  }
+  if (!gp || gp.role !== "ghost") return;
+  for (let i = ghostHeals.length - 1; i >= 0; i--) {
+    const h = ghostHeals[i];
+    if (dist(gp.x, gp.y, h.x, h.y) > GHOST_HEAL_PICKUP_RADIUS) continue;
+    // Ne pas gaspiller un soin si le fantôme est déjà au maximum de vie.
+    if (ghostHealth >= ghostMaxHealth) continue;
+    ghostHeals.splice(i, 1);
+    const before = ghostHealth;
+    ghostHealth = Math.min(ghostMaxHealth, ghostHealth + GHOST_HEAL_AMOUNT);
+    const healed = Math.max(0, ghostHealth - before);
+    const ev = {
+      type: "heal", kind: "pickup", x: h.x, y: h.y,
+      amount: GHOST_HEAL_AMOUNT, healed: Math.round(healed), health: Math.round(ghostHealth),
+    };
+    broadcastToAll(ev);
+    onGhostHealPickupEvent(ev);
+  }
+}
+function spawnGhostHeal(announce = true) {
+  const spot = findRandomFreeSpot(180, (x, y) => {
+    for (const h of ghostHeals) if (dist(x, y, h.x, h.y) < 90) return false;
+    for (const b of goldenBatteries) if (dist(x, y, b.x, b.y) < 80) return false;
+    if (megaItem && dist(x, y, megaItem.x, megaItem.y) < 80) return false;
+    return true;
+  });
+  if (!spot) return null;
+  const item = { id: ghostHealNextId++, x: spot.x, y: spot.y };
+  ghostHeals.push(item);
+  return item;
+}
+function onGhostHealPickupEvent(ev) {
+  const gain = ev.healed != null ? ev.healed : (ev.amount != null ? ev.amount : GHOST_HEAL_AMOUNT);
+  popups.push({ x: ev.x, y: ev.y, text: "💚 +" + gain, life: 1.3, color: "#46e07a" });
+  sfxHeal();
 }
 
 /* ----- Easter egg « Mega Cooking » (buff vitesse + talents) ----- */
@@ -371,6 +415,7 @@ function worldSnapshot() {
   return {
     phase, mapId: ACTIVE_MAP.id, timeLeft, ghost, trackers, ghostName, ghostId, epoch: posEpoch,
     golden: goldenBatteries.map((b) => ({ id: b.id, x: b.x, y: b.y })),
+    heals: ghostHeals.map((h) => ({ id: h.id, x: h.x, y: h.y })),
     mega: megaItem ? { x: megaItem.x, y: megaItem.y } : null,
   };
 }
@@ -424,6 +469,8 @@ function applyWorld(d) {
 
   goldenBatteries.length = 0;
   for (const g of d.golden || []) goldenBatteries.push({ id: g.id, x: g.x, y: g.y });
+  ghostHeals.length = 0;
+  for (const h of d.heals || []) ghostHeals.push({ id: h.id, x: h.x, y: h.y });
   megaItem = d.mega ? { x: d.mega.x, y: d.mega.y } : null;
 
   updateOverlays();
@@ -434,7 +481,10 @@ function startMatch() {
   // La carte sélectionnée par l'hôte est appliquée avant de placer les joueurs et les objets.
   setActiveMap(getSelectedMapId());
   if (typeof resize === "function") resize();
-  ghostHealth = ghostMaxHealth = GHOST_HP;
+  // La vie max du Fantôme dépend du nombre de Traqueurs (1→100, 2→150, 3→200, 4→250).
+  const trackers = Object.values(players).filter((p) => p.role === "tracker");
+  ghostMaxHealth = computeGhostMaxHealth(trackers.length);
+  ghostHealth = ghostMaxHealth;
   timeLeft = MATCH_TIME; revealedT = 0;
   lightFlashReveal = 0; lightFlashCd = rand(LIGHT_FLASH_MIN, LIGHT_FLASH_MAX);
   flashScreenT = 0; flashBeaconT = 0;
@@ -443,6 +493,8 @@ function startMatch() {
 
   goldenBatteries.length = 0; goldenNextId = 1;
   goldenSpawnCd = rand(GOLDEN_BATTERY_SPAWN_MIN, GOLDEN_BATTERY_SPAWN_MAX);
+  ghostHeals.length = 0; ghostHealNextId = 1;
+  ghostHealSpawnCd = rand(GHOST_HEAL_SPAWN_MIN, GHOST_HEAL_SPAWN_MAX);
   megaItem = null; megaRespawnCd = 0;
   posEpoch++;
 
@@ -453,7 +505,6 @@ function startMatch() {
     const sp = getGhostSpawn();
     gp.x = sp.x; gp.y = sp.y; gp.rx = gp.x; gp.ry = gp.y;
   }
-  const trackers = Object.values(players).filter((p) => p.role === "tracker");
   trackers.forEach((t, i) => {
     const sp = getTrackerSpawn(i, trackers.length);
     t.x = sp.x; t.y = sp.y; t.rx = t.x; t.ry = t.y;
@@ -463,6 +514,8 @@ function startMatch() {
   });
   spawnGoldenBattery(false);
   spawnGoldenBattery(false);
+  spawnGhostHeal(false);
+  spawnGhostHeal(false);
   if (!spawnMegaItem(false)) megaRespawnCd = 2;
   vortexRings.length = 0; popups.length = 0;
   phase = "playing";
