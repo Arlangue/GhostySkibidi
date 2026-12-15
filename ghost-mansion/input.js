@@ -311,8 +311,7 @@ function updateHUD() {
 
   if (isGhost) { roleBadge.textContent = "👻 Fantôme Or"; roleBadge.className = "role-badge ghost"; }
   else {
-    const c = CHARACTERS[me.character] || { label: "Traqueur" };
-    roleBadge.textContent = "🔦 Traqueur — " + c.label;
+    roleBadge.textContent = "🔦 Traqueur";
     roleBadge.className = "role-badge tracker";
   }
 
@@ -504,7 +503,7 @@ function renderPlayerList() {
     else {
       tag.className = "p-tag";
       const hp = p.hp == null ? TRACKER_MAX_HP : p.hp;
-      tag.textContent = ((CHARACTERS[p.character] || {}).label || "Traqueur") + " " + "♥".repeat(Math.max(0, hp));
+      tag.textContent = "Traqueur " + "♥".repeat(Math.max(0, hp));
     }
     li.appendChild(dot); li.appendChild(name); li.appendChild(tag);
     playerList.appendChild(li);
@@ -523,7 +522,7 @@ function renderWaitList() {
     dot.style.cssText = "width:10px;height:10px;border-radius:50%;flex-shrink:0;background:" + (p.color || GHOST_COLOR);
     const name = document.createElement("span"); name.style.flex = "1"; name.textContent = p.name + (p.isSelf ? " (toi)" : "");
     const role = document.createElement("span"); role.className = "wp-role";
-    role.textContent = p.role === "ghost" ? "👻 Fantôme Or" : ((CHARACTERS[p.character] || {}).label || "Traqueur");
+    role.textContent = p.role === "ghost" ? "👻 Fantôme Or" : "🔦 Traqueur";
     li.appendChild(dot); li.appendChild(name); li.appendChild(role);
     waitPlayers.appendChild(li);
   }
@@ -575,8 +574,7 @@ function updateCountdownUI() {
   }
   countdownOverlay.classList.remove("hidden");
   const isGhost = me.role === "ghost";
-  const c = CHARACTERS[me.character] || { label: "Traqueur" };
-  const roleText = isGhost ? "👻 Tu es le Fantôme Or !" : "🔦 Tu es Traqueur — " + c.label;
+  const roleText = isGhost ? "👻 Tu es le Fantôme Or !" : "🔦 Tu es Traqueur !";
   const hintText = isGhost
     ? "Traverse les murs, charge ton vortex (clic gauche) et dash au clic droit."
     : "Allume ta lampe (Espace / clic gauche) pour révéler et blesser le Fantôme.";
@@ -873,7 +871,7 @@ function init() {
     const code = roomCodeVal.textContent;
     if (code && code !== "—" && navigator.clipboard) navigator.clipboard.writeText(code).then(() => showToast("Code copié !"));
   });
-  nameInput.value = "Léo";
+  nameInput.value = "";
   if (typeof Peer === "undefined") setStatus("PeerJS n'a pas pu charger (vérifie ta connexion internet).", "error");
 }
 

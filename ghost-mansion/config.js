@@ -532,12 +532,14 @@ function getTrackerSpawn(i = 0, n = 1) {
 }
 
 /* ---------------- Personnages ---------------- */
-const CHAR_ORDER = ["leo", "mina", "nino", "zoe"];
+// Les Traqueurs n'ont pas de nom de personnage : seule la couleur les distingue,
+// et leur identité affichée est uniquement le pseudo choisi par le joueur.
+const CHAR_ORDER = ["green", "red", "purple", "yellow"];
 const CHARACTERS = {
-  leo:  { color: "#2fae5b", label: "Léo" },
-  mina: { color: "#e03131", label: "Mina" },
-  nino: { color: "#b06cff", label: "Nino" },
-  zoe:  { color: "#ffd45e", label: "Zoé" },
+  green:  { color: "#2fae5b" },
+  red:    { color: "#e03131" },
+  purple: { color: "#b06cff" },
+  yellow: { color: "#ffd45e" },
 };
 const GHOST_COLOR = "#ffd45e";
 

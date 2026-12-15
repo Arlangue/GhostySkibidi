@@ -25,7 +25,7 @@ function onPeerError(err) {
 let createAttempts = 0;
 function createRoom() {
   if (typeof Peer === "undefined") { setStatus("PeerJS n'a pas pu charger (vérifie ta connexion).", "error"); return; }
-  myName = (nameInput.value.trim() || "Léo").slice(0, 14);
+  myName = (nameInput.value.trim() || "Joueur").slice(0, 14);
   isHost = true; createAttempts = 0;
   // La carte choisie dans le lobby devient la carte active de la salle (repli sur le manoir).
   if (!setActiveMap(getSelectedMapId())) setActiveMap(DEFAULT_MAP_ID);
