@@ -5,6 +5,57 @@
 
 function makePeer(id) { return new Peer(id, { debug: 0 }); }
 
+/* ----- Accès défensifs aux globals carte (config.js) ----- */
+// Toute lecture de MAP_RANDOM_ID / ACTIVE_MAP passe par ces helpers : si config.js change de
+// forme, on dégrade proprement au lieu de lever une ReferenceError au chargement du réseau.
+function netRandomMapId() {
+  return (typeof MAP_RANDOM_ID !== "undefined" && MAP_RANDOM_ID) ? String(MAP_RANDOM_ID) : null;
+}
+function netDefaultMapId() {
+  return (typeof DEFAULT_MAP_ID !== "undefined" && DEFAULT_MAP_ID) ? String(DEFAULT_MAP_ID) : null;
+}
+function netActiveMapId() {
+  try {
+    if (typeof ACTIVE_MAP !== "undefined" && ACTIVE_MAP && ACTIVE_MAP.id) return String(ACTIVE_MAP.id);
+  } catch (e) {}
+  return null;
+}
+// Sélection brute de l'hôte : sentinelle « aléatoire » comprise (c'est elle que l'invité doit afficher).
+function netSelectedMapId() {
+  try {
+    if (typeof getSelectedMapId === "function") {
+      const s = getSelectedMapId();
+      if (s) return String(s);
+    }
+  } catch (e) {}
+  try {
+    if (typeof selectedMapId !== "undefined" && selectedMapId) return String(selectedMapId);
+  } catch (e) {}
+  return netRandomMapId() || netDefaultMapId() || "";
+}
+/* Carte du salon : on conserve la carte DÉJÀ prévisualisée, sans jamais re-tirer une sélection
+   « aléatoire » (le tirage n'a lieu qu'au lancement d'une manche, cf. startMatch dans sim.js).
+   Avec une sélection concrète, on (ré)applique simplement cette carte. */
+function keepLobbyMap() {
+  const sel = netSelectedMapId();
+  const rand = netRandomMapId();
+  const refreshMapUI = () => { if (typeof syncMapUI === "function") { try { syncMapUI(); } catch (e) {} } };
+  if (rand && sel === rand) {               // aléatoire : ACTIVE_MAP reste la carte du lobby, sans re-tirage
+    refreshMapUI();
+    return;
+  }
+  if (!sel) return;                         // aucune sélection exploitable : on ne touche à rien
+  if (typeof setActiveMap === "function") {
+    try {
+      if (setActiveMap(sel) === false) {
+        const def = netDefaultMapId();
+        if (def) setActiveMap(def);
+      }
+    } catch (e) {}
+  }
+  refreshMapUI();
+}
+
 function resetLobbyButtons() {
   if (!running) { createBtn.disabled = false; joinBtn.disabled = false; }
 }
@@ -27,8 +78,9 @@ function createRoom() {
   if (typeof Peer === "undefined") { setStatus("PeerJS n'a pas pu charger (vérifie ta connexion).", "error"); return; }
   myName = (nameInput.value.trim() || "Joueur").slice(0, 14);
   isHost = true; createAttempts = 0;
-  // La carte choisie dans le lobby devient la carte active de la salle (repli sur le manoir).
-  if (!setActiveMap(getSelectedMapId())) setActiveMap(DEFAULT_MAP_ID);
+  // La carte prévisualisée dans le lobby devient celle de la salle. On ne re-tire JAMAIS une
+  // sélection « aléatoire » ici (le tirage a lieu au lancement d'une manche, cf. startMatch).
+  keepLobbyMap();
   setStatus("Création de la partie…");
   createBtn.disabled = true; joinBtn.disabled = true;
   spawnHost();
@@ -42,7 +94,8 @@ function spawnHost() {
   peer = makePeer(generateCode());
   peer.on("open", (id) => {
     myId = id; hostId = id; ghostId = id; ghostName = myName;
-    setActiveMap(getSelectedMapId());
+    // Idem création : la carte du salon est conservée telle quelle (aucun re-tirage aléatoire).
+    keepLobbyMap();
     addSelfPlayer("ghost", null);
     phase = "room";
     enterGame(id);
@@ -101,7 +154,13 @@ function handleGuestData(c, d) {
     const n = (d.name || "Invité").toString().slice(0, 14);
     const sp = findRandomFreeSpot(140) || getTrackerSpawn(trackers.length, trackers.length + 1);
     players[c.peer] = makeTracker(c.peer, n, character, sp.x, sp.y);
-    c.send({ type: "welcome", youId: c.peer, role: "tracker", character, phase, ghostName, ghostId, mapId: ACTIVE_MAP.id });
+    // `mapId` = carte concrète ; `selected` = choix brut de l'hôte (sentinelle « aléatoire » comprise)
+    // pour que l'invité affiche le même libellé que l'hôte. Les deux champs sont omis si config.js
+    // n'expose pas de carte (aucune valeur nulle envoyée, l'invité garde sa carte).
+    const welcome = { type: "welcome", youId: c.peer, role: "tracker", character, phase, ghostName, ghostId };
+    const welcomeMapId = netActiveMapId();
+    if (welcomeMapId) { welcome.selected = netSelectedMapId(); welcome.mapId = welcomeMapId; }
+    c.send(welcome);
     c.send({ type: "world", ...worldSnapshot() });
     sfxJoin();
   } else if (d.type === "input") {
@@ -185,7 +244,12 @@ function handleHostData(d) {
   if (!d || typeof d !== "object") return;
   if (d.type === "welcome") {
     // La carte de l'hôte fait foi : l'appliquer avant de créer le joueur local (spawns/obstacles).
-    if (d.mapId) applyMapFromHost(d.mapId);
+    // `selected` véhicule le choix brut (sentinelle « aléatoire ») ; un ancien hôte qui n'envoie
+    // que `mapId` reste accepté (carte concrète).
+    if (typeof applyMapFromHost === "function" && (d.selected != null || d.mapId != null)) {
+      const sel = (d.selected != null) ? d.selected : d.mapId;
+      try { applyMapFromHost({ selected: sel, mapId: d.mapId }); } catch (e) {}
+    }
     myId = d.youId;
     addSelfPlayer(d.role, d.character);
     ghostName = d.ghostName || "";
@@ -193,7 +257,10 @@ function handleHostData(d) {
     phase = d.phase || "room";
     enterGame(hostId);
   } else if (d.type === "map") {
-    applyMapFromHost(d.mapId);
+    // accepte { selected, mapId } (nouveau, sentinelle comprise) et { mapId } seul (ancien protocole)
+    if (typeof applyMapFromHost === "function" && (d.selected != null || d.mapId != null)) {
+      try { applyMapFromHost(d); } catch (e) {}
+    }
   } else if (d.type === "full") {
     showToast("Partie complète (4 Traqueurs max).");
     backToLobby();
@@ -204,6 +271,9 @@ function handleHostData(d) {
   } else if (d.type === "portals") {
     if (Array.isArray(d.portals)) activePortals = d.portals.map((p) => ({ x: p.x, y: p.y }));
     onPortalsRelocatedEvent(activePortals, true);
+  } else if (d.type === "lamps") {
+    if (Array.isArray(d.lamps)) activeLamps = d.lamps.map((p) => ({ x: p.x, y: p.y }));
+    onLampsRelocatedEvent(activeLamps, true);
   } else if (d.type === "vortex") {
     onVortexEvent(d);
   } else if (d.type === "faint") {
@@ -293,12 +363,15 @@ function backToLobby() {
   closeSwapUI();
   ghostName = "";
   phase = "menu"; ghostId = null;
-  // Hygiène de carte : l'hôte garde sa sélection ; l'invité revient à la carte par défaut.
+  // Hygiène de carte : l'hôte garde sa sélection ; l'invité revient à la sélection par défaut,
+  // qui est désormais « aléatoire » (repli sur la carte par défaut si la sentinelle n'existe pas).
   if (isHost) {
-    setActiveMap(getSelectedMapId());
+    keepLobbyMap();
   } else {
-    selectedMapId = DEFAULT_MAP_ID;
-    setActiveMap(DEFAULT_MAP_ID);
+    const def = netRandomMapId() || netDefaultMapId();
+    if (def && typeof setActiveMap === "function") {
+      try { setActiveMap(def); } catch (e) {}
+    }
   }
   // Resynchronise le sélecteur de carte du lobby avec la carte active/choisie.
   if (typeof syncMapUI === "function") { try { syncMapUI(); } catch (e) {} }

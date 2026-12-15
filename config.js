@@ -7,8 +7,8 @@
 let WORLD_W = 1600, WORLD_H = 1000, WALL = 26;     // grands manoirs (défini par la carte active, cf. MAP_DEFS)
 const MOVE_SPEED = 200;
 const MATCH_TIME = 300;          // 5 minutes
-const GHOST_HP = 90;
-const GHOST_HP_PER_TRACKER = 50; // vie supplémentaire par Traqueur au-delà du premier (1→90, 2→140, 3→190, 4→240)
+const GHOST_HP = 81;
+const GHOST_HP_PER_TRACKER = 50; // vie supplémentaire par Traqueur au-delà du premier (1→81, 2→131, 3→181, 4→231)
 const TRACKER_DPS = 14;          // dégâts/seconde quand la lumière touche
 const FLASH_RANGE = 250, CONE_HALF = 0.5;
 const FLASH_RANGE_MIN_MULT = 0.4; // portée restante à batterie vide (40 % de la portée max)
@@ -29,6 +29,7 @@ const PORTAL_RADIUS = 26, PORTAL_COOLDOWN = 1.2; // portails hantés : rayon d'a
 const PORTAL_RELOCATE_INTERVAL = 30;             // secondes entre deux déplacements aléatoires des portails
 const LAMP_RADIUS = 160, LAMP_REVEAL_TIME = 0.35; // lampadaires : révèlent le Fantôme tant qu'il est dans leur lumière
 const LAMP_TOGGLE_MIN = 4, LAMP_TOGGLE_MAX = 9;   // durée aléatoire entre deux basculements allumé/éteint
+const LAMP_RELOCATE_INTERVAL = 30;                // secondes entre deux déplacements aléatoires des lampadaires
 const MAX_TRACKERS = 4;
 const PROX_MAX = 700;
 const PLAYER_RADIUS = 14;        // rayon de collision des joueurs (obstacles + bords)
@@ -102,16 +103,19 @@ let OBSTACLES = [
 /* ============================================================
    CARTES (data-driven) — pour ajouter une carte, ajouter une entrée dans MAP_DEFS :
    {
-     id, name, w, h, wall,
+     id, name, desc (une phrase courte, affichée par l'UI), w, h, wall,
      obstacles: [{ x, y, w, h, type: "shelf"|"table"|"pillar"|"crate"|"sofa"|"fireplace"|"statue" }],
      spawns: { ghost: {x,y}, trackers: [{x,y}...], ring: {rx, ry} (repli) },
      decor: { rugs: [{x,y,w,h,fill,stroke}], torches: [{x,y}], beams: [{x1,x2,x3,x4}] },
    }
    puis appeler setActiveMap("id") avant de lancer la partie.
+   La sélection MAP_RANDOM_ID ("random") est acceptée partout : elle est résolue en carte
+   concrète par setActiveMap (une nouvelle carte à chaque manche).
    ============================================================ */
 const MAP_DEFS = {
   manoir: {
     id: "manoir", name: "Manoir Hanté", w: 1600, h: 1000, wall: 26,
+    desc: "Un manoir hanté aux ailes labyrinthiques.",
     theme: {
       bgTop: "#120a24", bgBottom: "#2b1748", bgGlow: "rgba(120,70,210,0.22)",
       floorA: "#1b1030", floorB: "#241646",
@@ -121,27 +125,21 @@ const MAP_DEFS = {
       bgImage: "assets/backgrounds/manoir.svg",
     },
     obstacles: [
-      // Murs asymétriques : pièces de tailles différentes reliées par des portes
-      // Aile ouest : couloir central + pièces nord/sud communicantes
-      { x: 620, y: 26, w: 24, h: 274, type: "wall" },   // 26→300
-      { x: 620, y: 380, w: 24, h: 40, type: "wall" },   // 380→420
-      { x: 620, y: 570, w: 24, h: 80, type: "wall" },   // 570→650
-      { x: 620, y: 740, w: 24, h: 260, type: "wall" },  // 740→1000
-      { x: 26, y: 420, w: 224, h: 24, type: "wall" },   // 26→250
-      { x: 340, y: 420, w: 280, h: 24, type: "wall" },  // 340→620
-      { x: 26, y: 580, w: 74, h: 24, type: "wall" },    // 26→100
-      { x: 190, y: 580, w: 430, h: 24, type: "wall" },  // 190→620
-      // Aile est : salle nord-est et pièces sud communicantes
-      { x: 900, y: 26, w: 24, h: 124, type: "wall" },   // 26→150
-      { x: 900, y: 240, w: 24, h: 190, type: "wall" },  // 240→430
-      { x: 1240, y: 26, w: 24, h: 94, type: "wall" },   // 26→120
-      { x: 1240, y: 200, w: 24, h: 100, type: "wall" }, // 200→300
-      { x: 900, y: 300, w: 120, h: 24, type: "wall" },  // 900→1020
-      { x: 1100, y: 300, w: 164, h: 24, type: "wall" }, // 1100→1264
-      { x: 900, y: 640, w: 200, h: 24, type: "wall" },  // 900→1100
-      { x: 1180, y: 640, w: 420, h: 24, type: "wall" }, // 1180→1600
-      { x: 1264, y: 664, w: 24, h: 116, type: "wall" }, // 664→780
-      { x: 1264, y: 860, w: 24, h: 140, type: "wall" }, // 860→1000
+      // Murs asymétriques : aile ouest à trois pièces, aile est à deux grandes pièces
+      { x: 560, y: 26, w: 24, h: 99, type: "wall" },    // 26→125
+      { x: 560, y: 205, w: 24, h: 300, type: "wall" },  // 205→505 (porte 125→205)
+      { x: 560, y: 585, w: 24, h: 200, type: "wall" },  // 585→785 (porte 505→585)
+      { x: 560, y: 865, w: 24, h: 109, type: "wall" },  // 865→974 (porte 785→865)
+      { x: 26, y: 400, w: 94, h: 24, type: "wall" },    // 26→120
+      { x: 200, y: 400, w: 360, h: 24, type: "wall" },  // 200→560 (porte 120→200)
+      { x: 26, y: 650, w: 324, h: 24, type: "wall" },   // 26→350
+      { x: 430, y: 650, w: 130, h: 24, type: "wall" },  // 430→560 (porte 350→430)
+      // Aile est : deux pièces inégales
+      { x: 1000, y: 26, w: 24, h: 94, type: "wall" },   // 26→120
+      { x: 1000, y: 200, w: 24, h: 300, type: "wall" }, // 200→500 (porte 120→200)
+      { x: 1000, y: 580, w: 24, h: 394, type: "wall" }, // 580→974 (porte 500→580)
+      { x: 1024, y: 320, w: 256, h: 24, type: "wall" }, // 1024→1280
+      { x: 1360, y: 320, w: 214, h: 24, type: "wall" }, // 1360→1574 (porte 1280→1360)
       // Aile nord-ouest
       { x: 60, y: 26, w: 190, h: 34, type: "shelf" },
       { x: 120, y: 170, w: 140, h: 58, type: "table" },
@@ -153,7 +151,7 @@ const MAP_DEFS = {
       { x: 778, y: 26, w: 44, h: 44, type: "statue" },
       { x: 450, y: 140, w: 46, h: 46, type: "pillar" },
       // Salle centrale sud
-      { x: 968, y: 690, w: 46, h: 46, type: "pillar" },
+      { x: 900, y: 690, w: 46, h: 46, type: "pillar" },
       { x: 700, y: 830, w: 120, h: 42, type: "table" },
       // Aile nord-est
       { x: 1330, y: 26, w: 190, h: 34, type: "shelf" },
@@ -190,6 +188,7 @@ const MAP_DEFS = {
   },
   cave: {
     id: "cave", name: "Cave Voûtée", w: 1800, h: 920, wall: 30,
+    desc: "Une cave voûtée où l'eau suinte des parois.",
     theme: {
       bgTop: "#0b171b", bgBottom: "#1c3530", bgGlow: "rgba(60,190,170,0.18)",
       floorA: "#152428", floorB: "#1d3236",
@@ -199,23 +198,21 @@ const MAP_DEFS = {
       bgImage: "assets/backgrounds/cave.svg",
     },
     obstacles: [
-      // Parois asymétriques : trois salles à gauche reliées en enfilade,
-      // salle centrale, grande salle nord-est et deux salles à droite.
-      { x: 640, y: 30, w: 24, h: 90, type: "wall" },    // 30→120
-      { x: 640, y: 200, w: 24, h: 130, type: "wall" },  // 200→330 (porte 120→200)
-      { x: 30, y: 330, w: 250, h: 24, type: "wall" },   // 30→280
-      { x: 360, y: 330, w: 304, h: 24, type: "wall" },  // 360→664 (porte 280→360)
-      { x: 640, y: 354, w: 24, h: 266, type: "wall" },  // 354→620
-      { x: 640, y: 710, w: 24, h: 180, type: "wall" },  // 710→890 (porte 620→710)
-      { x: 30, y: 600, w: 400, h: 24, type: "wall" },   // 30→430
-      { x: 510, y: 600, w: 130, h: 24, type: "wall" },  // 510→640 (porte 430→510)
-      { x: 1240, y: 30, w: 24, h: 120, type: "wall" },  // 30→150
-      { x: 1240, y: 240, w: 24, h: 320, type: "wall" }, // 240→560 (porte 150→240)
-      { x: 1240, y: 650, w: 24, h: 240, type: "wall" }, // 650→890 (porte 560→650)
-      { x: 1264, y: 400, w: 256, h: 24, type: "wall" }, // 1264→1520
-      { x: 1610, y: 400, w: 160, h: 24, type: "wall" }, // 1610→1770 (porte 1520→1610)
-      { x: 664, y: 720, w: 376, h: 24, type: "wall" },  // 664→1040
-      { x: 1120, y: 720, w: 120, h: 24, type: "wall" }, // 1120→1240 (porte 1040→1120)
+      // Parois asymétriques : aile ouest à trois pièces, aile est à deux grandes pièces
+      { x: 620, y: 30, w: 24, h: 160, type: "wall" },   // 30→190
+      { x: 620, y: 270, w: 24, h: 150, type: "wall" },  // 270→420 (porte 190→270)
+      { x: 620, y: 500, w: 24, h: 180, type: "wall" },  // 500→680 (porte 420→500)
+      { x: 620, y: 760, w: 24, h: 130, type: "wall" },  // 760→890 (porte 680→760)
+      { x: 30, y: 310, w: 80, h: 24, type: "wall" },    // 30→110
+      { x: 190, y: 310, w: 430, h: 24, type: "wall" },  // 190→620 (porte 110→190)
+      { x: 30, y: 640, w: 310, h: 24, type: "wall" },   // 30→340
+      { x: 420, y: 640, w: 200, h: 24, type: "wall" },  // 420→620 (porte 340→420)
+      // Aile est : deux grandes pièces
+      { x: 1160, y: 30, w: 24, h: 120, type: "wall" },  // 30→150
+      { x: 1160, y: 230, w: 24, h: 470, type: "wall" }, // 230→700 (porte 150→230)
+      { x: 1160, y: 780, w: 24, h: 110, type: "wall" }, // 780→890 (porte 700→780)
+      { x: 1184, y: 620, w: 156, h: 24, type: "wall" }, // 1184→1340
+      { x: 1420, y: 620, w: 350, h: 24, type: "wall" }, // 1420→1770 (porte 1340→1420)
       // Salle nord-ouest
       { x: 60, y: 30, w: 240, h: 38, type: "shelf" },
       { x: 120, y: 200, w: 140, h: 58, type: "table" },
@@ -241,7 +238,7 @@ const MAP_DEFS = {
       ring: { rx: 360, ry: 230 },
     },
     portals: [{ x: 760, y: 460 }, { x: 1600, y: 300 }],
-    lamps: [{ x: 980, y: 600 }, { x: 1320, y: 640 }],
+    lamps: [{ x: 980, y: 600 }, { x: 1320, y: 740 }],
     decor: {
       rugs: [
         { x: 140, y: 80, w: 280, h: 170, fill: "rgba(30,90,110,0.28)", stroke: "rgba(90,190,210,0.28)" },
@@ -261,6 +258,7 @@ const MAP_DEFS = {
   },
   crypte: {
     id: "crypte", name: "Crypte Maudite", w: 1400, h: 900, wall: 28,
+    desc: "Des caveaux maudits gardés par des statues.",
     theme: {
       bgTop: "#0a1220", bgBottom: "#1b2a3a", bgGlow: "rgba(80,170,220,0.18)",
       floorA: "#121c28", floorB: "#182634",
@@ -270,23 +268,19 @@ const MAP_DEFS = {
       bgImage: "assets/backgrounds/crypte.svg",
     },
     obstacles: [
-      // Murs asymétriques : trois pièces à gauche, trois à droite, reliées par des portes
-      { x: 480, y: 28, w: 24, h: 112, type: "wall" },   // 28→140
-      { x: 480, y: 220, w: 24, h: 400, type: "wall" },  // 220→620 (porte 140→220)
-      { x: 480, y: 700, w: 24, h: 172, type: "wall" },  // 700→872 (porte 620→700)
-      { x: 28, y: 380, w: 152, h: 24, type: "wall" },   // 28→180
-      { x: 260, y: 380, w: 220, h: 24, type: "wall" },  // 260→480 (porte 180→260)
-      { x: 28, y: 540, w: 302, h: 24, type: "wall" },   // 28→330
-      { x: 410, y: 540, w: 70, h: 24, type: "wall" },   // 410→480 (porte 330→410)
-      { x: 920, y: 28, w: 24, h: 92, type: "wall" },    // 28→120
-      { x: 920, y: 200, w: 24, h: 250, type: "wall" },  // 200→450 (porte 120→200)
-      { x: 920, y: 530, w: 24, h: 342, type: "wall" },  // 530→872 (porte 450→530)
-      { x: 944, y: 300, w: 176, h: 24, type: "wall" },  // 944→1120
-      { x: 1200, y: 300, w: 172, h: 24, type: "wall" }, // 1200→1372 (porte 1120→1200)
-      { x: 944, y: 600, w: 56, h: 24, type: "wall" },   // 944→1000
-      { x: 1080, y: 600, w: 292, h: 24, type: "wall" }, // 1080→1372 (porte 1000→1080)
-      { x: 504, y: 740, w: 76, h: 24, type: "wall" },   // 504→580
-      { x: 660, y: 740, w: 260, h: 24, type: "wall" },  // 660→920 (porte 580→660)
+      // Murs asymétriques : deux grandes pièces à gauche, trois à droite
+      { x: 400, y: 28, w: 24, h: 212, type: "wall" },   // 28→240
+      { x: 400, y: 320, w: 24, h: 340, type: "wall" },  // 320→660 (porte 240→320)
+      { x: 400, y: 740, w: 24, h: 132, type: "wall" },  // 740→872 (porte 660→740)
+      { x: 28, y: 560, w: 92, h: 24, type: "wall" },    // 28→120
+      { x: 200, y: 560, w: 200, h: 24, type: "wall" },  // 200→400 (porte 120→200)
+      { x: 960, y: 28, w: 24, h: 62, type: "wall" },    // 28→90
+      { x: 960, y: 170, w: 24, h: 250, type: "wall" },  // 170→420 (porte 90→170)
+      { x: 960, y: 500, w: 24, h: 260, type: "wall" },  // 500→760 (porte 420→500)
+      { x: 960, y: 840, w: 24, h: 32, type: "wall" },   // 840→872 (porte 760→840)
+      { x: 984, y: 300, w: 216, h: 24, type: "wall" },  // 984→1200
+      { x: 1280, y: 300, w: 92, h: 24, type: "wall" },  // 1280→1372 (porte 1200→1280)
+      { x: 984, y: 600, w: 296, h: 24, type: "wall" },  // 984→1280
       // Coin nord-ouest
       { x: 60, y: 28, w: 200, h: 34, type: "shelf" },
       { x: 100, y: 150, w: 150, h: 56, type: "table" },
@@ -298,7 +292,7 @@ const MAP_DEFS = {
       { x: 80, y: 660, w: 120, h: 54, type: "table" },
       // Coin sud-est
       { x: 1100, y: 650, w: 150, h: 54, type: "sofa" },
-      { x: 1000, y: 760, w: 52, h: 52, type: "crate" },
+      { x: 1080, y: 780, w: 52, h: 52, type: "crate" },
     ],
     spawns: {
       ghost: { x: 700, y: 450 },
@@ -325,6 +319,7 @@ const MAP_DEFS = {
   },
   catacombes: {
     id: "catacombes", name: "Catacombes", w: 1900, h: 1000, wall: 26,
+    desc: "Un dédale d'ossements et de galeries étroites.",
     theme: {
       bgTop: "#12100a", bgBottom: "#262014", bgGlow: "rgba(210,170,90,0.16)",
       floorA: "#1f1a12", floorB: "#282118",
@@ -334,28 +329,20 @@ const MAP_DEFS = {
       bgImage: "assets/backgrounds/catacombes.svg",
     },
     obstacles: [
-      // Murs asymétriques : aile ouest à trois pièces, centre, aile est à quatre pièces
-      { x: 520, y: 26, w: 24, h: 114, type: "wall" },   // 26→140
-      { x: 520, y: 220, w: 24, h: 220, type: "wall" },  // 220→440 (porte 140→220)
-      { x: 520, y: 440, w: 24, h: 80, type: "wall" },   // 440→520
-      { x: 520, y: 600, w: 24, h: 160, type: "wall" },  // 600→760 (porte 520→600)
-      { x: 520, y: 840, w: 24, h: 134, type: "wall" },  // 840→974 (porte 760→840)
-      { x: 26, y: 420, w: 174, h: 24, type: "wall" },   // 26→200
-      { x: 280, y: 420, w: 264, h: 24, type: "wall" },  // 280→544 (porte 200→280)
-      { x: 26, y: 680, w: 94, h: 24, type: "wall" },    // 26→120
-      { x: 200, y: 680, w: 344, h: 24, type: "wall" },  // 200→544 (porte 120→200)
-      { x: 544, y: 250, w: 216, h: 24, type: "wall" },  // 544→760
-      { x: 840, y: 250, w: 240, h: 24, type: "wall" },  // 840→1080 (porte 760→840)
-      { x: 544, y: 640, w: 396, h: 24, type: "wall" },  // 544→940
-      { x: 1020, y: 640, w: 60, h: 24, type: "wall" },  // 1020→1080 (porte 940→1020)
-      { x: 1080, y: 26, w: 24, h: 294, type: "wall" },  // 26→320
-      { x: 1080, y: 400, w: 24, h: 320, type: "wall" }, // 400→720 (porte 320→400)
-      { x: 1080, y: 800, w: 24, h: 174, type: "wall" }, // 800→974 (porte 720→800)
-      { x: 1104, y: 460, w: 196, h: 24, type: "wall" }, // 1104→1300
-      { x: 1390, y: 460, w: 484, h: 24, type: "wall" }, // 1390→1874 (porte 1300→1390)
-      { x: 1560, y: 26, w: 24, h: 94, type: "wall" },   // 26→120
-      { x: 1560, y: 200, w: 24, h: 440, type: "wall" }, // 200→640 (porte 120→200)
-      { x: 1560, y: 720, w: 24, h: 254, type: "wall" }, // 720→974 (porte 640→720)
+      // Murs asymétriques : aile ouest à deux grandes pièces, aile est à trois pièces
+      { x: 480, y: 26, w: 24, h: 94, type: "wall" },    // 26→120
+      { x: 480, y: 200, w: 24, h: 500, type: "wall" },  // 200→700 (porte 120→200)
+      { x: 480, y: 780, w: 24, h: 194, type: "wall" },  // 780→974 (porte 700→780)
+      { x: 26, y: 600, w: 74, h: 24, type: "wall" },    // 26→100
+      { x: 180, y: 600, w: 300, h: 24, type: "wall" },  // 180→480 (porte 100→180)
+      // Aile est : deux pièces en haut, une grande salle en bas
+      { x: 1040, y: 26, w: 24, h: 154, type: "wall" },  // 26→180
+      { x: 1040, y: 260, w: 24, h: 440, type: "wall" }, // 260→700 (porte 180→260)
+      { x: 1040, y: 780, w: 24, h: 194, type: "wall" }, // 780→974 (porte 700→780)
+      { x: 1500, y: 26, w: 24, h: 94, type: "wall" },   // 26→120
+      { x: 1500, y: 200, w: 24, h: 320, type: "wall" }, // 200→520 (porte 120→200)
+      { x: 1064, y: 520, w: 216, h: 24, type: "wall" }, // 1064→1280
+      { x: 1360, y: 520, w: 514, h: 24, type: "wall" }, // 1360→1874 (porte 1280→1360)
       // Salle nord-ouest extérieure
       { x: 60, y: 26, w: 160, h: 32, type: "shelf" },
       { x: 100, y: 180, w: 130, h: 54, type: "table" },
@@ -410,6 +397,7 @@ const MAP_DEFS = {
   },
   grenier: {
     id: "grenier", name: "Grenier Poussiéreux", w: 1500, h: 900, wall: 26,
+    desc: "Un grenier croulant sous les vieux meubles.",
     theme: {
       bgTop: "#1a130c", bgBottom: "#3a2a18", bgGlow: "rgba(220,160,80,0.16)",
       floorA: "#241b12", floorB: "#2f2418",
@@ -419,24 +407,20 @@ const MAP_DEFS = {
       bgImage: "assets/backgrounds/grenier.svg",
     },
     obstacles: [
-      // Murs asymétriques : trois pièces à gauche, centre, trois pièces à droite
-      { x: 460, y: 26, w: 24, h: 124, type: "wall" },   // 26→150
-      { x: 460, y: 230, w: 24, h: 200, type: "wall" },  // 230→430 (porte 150→230)
-      { x: 460, y: 510, w: 24, h: 130, type: "wall" },  // 510→640 (porte 430→510)
-      { x: 460, y: 720, w: 24, h: 154, type: "wall" },  // 720→874 (porte 640→720)
-      { x: 26, y: 320, w: 114, h: 24, type: "wall" },   // 26→140
-      { x: 220, y: 320, w: 264, h: 24, type: "wall" },  // 220→484 (porte 140→220)
-      { x: 26, y: 600, w: 274, h: 24, type: "wall" },   // 26→300
-      { x: 380, y: 600, w: 104, h: 24, type: "wall" },  // 380→484 (porte 300→380)
-      { x: 1040, y: 26, w: 24, h: 94, type: "wall" },   // 26→120
-      { x: 1040, y: 200, w: 24, h: 360, type: "wall" }, // 200→560 (porte 120→200)
-      { x: 1040, y: 640, w: 24, h: 234, type: "wall" }, // 640→874 (porte 560→640)
-      { x: 1064, y: 340, w: 136, h: 24, type: "wall" }, // 1064→1200
-      { x: 1280, y: 340, w: 194, h: 24, type: "wall" }, // 1280→1474 (porte 1200→1280)
-      { x: 1064, y: 620, w: 36, h: 24, type: "wall" },  // 1064→1100
-      { x: 1180, y: 620, w: 294, h: 24, type: "wall" }, // 1180→1474 (porte 1100→1180)
-      { x: 484, y: 760, w: 216, h: 24, type: "wall" },  // 484→700
-      { x: 780, y: 760, w: 260, h: 24, type: "wall" },  // 780→1040 (porte 700→780)
+      // Murs asymétriques : trois pièces à gauche, deux à droite
+      { x: 450, y: 26, w: 24, h: 74, type: "wall" },    // 26→100
+      { x: 450, y: 180, w: 24, h: 240, type: "wall" },  // 180→420 (porte 100→180)
+      { x: 450, y: 500, w: 24, h: 280, type: "wall" },  // 500→780 (porte 420→500, puis 780→874)
+      { x: 26, y: 300, w: 104, h: 24, type: "wall" },   // 26→130
+      { x: 210, y: 300, w: 240, h: 24, type: "wall" },  // 210→450 (porte 130→210)
+      { x: 26, y: 600, w: 94, h: 24, type: "wall" },    // 26→120
+      { x: 200, y: 600, w: 250, h: 24, type: "wall" },  // 200→450 (porte 120→200)
+      // Aile est : deux pièces inégales
+      { x: 1000, y: 26, w: 24, h: 124, type: "wall" },  // 26→150
+      { x: 1000, y: 230, w: 24, h: 370, type: "wall" }, // 230→600 (porte 150→230)
+      { x: 1000, y: 680, w: 24, h: 194, type: "wall" }, // 680→874 (porte 600→680)
+      { x: 1024, y: 360, w: 296, h: 24, type: "wall" }, // 1024→1320
+      { x: 1400, y: 360, w: 74, h: 24, type: "wall" },  // 1400→1474 (porte 1320→1400)
       // Aile nord-ouest
       { x: 50, y: 26, w: 180, h: 32, type: "shelf" },
       { x: 90, y: 170, w: 140, h: 54, type: "table" },
@@ -464,7 +448,7 @@ const MAP_DEFS = {
     ],
     spawns: {
       ghost: { x: 760, y: 460 },
-      trackers: [{ x: 250, y: 170 }, { x: 1280, y: 190 }, { x: 1280, y: 740 }, { x: 760, y: 820 }],
+      trackers: [{ x: 320, y: 170 }, { x: 1150, y: 210 }, { x: 1280, y: 740 }, { x: 760, y: 820 }],
       ring: { rx: 340, ry: 230 },
     },
     portals: [{ x: 720, y: 560 }, { x: 1320, y: 290 }],
@@ -488,6 +472,7 @@ const MAP_DEFS = {
   },
   serre: {
     id: "serre", name: "Serre Oubliée", w: 1700, h: 960, wall: 26,
+    desc: "Une serre oubliée envahie par les plantes.",
     theme: {
       bgTop: "#081814", bgBottom: "#14342a", bgGlow: "rgba(90,220,160,0.16)",
       floorA: "#10261f", floorB: "#17352b",
@@ -497,25 +482,21 @@ const MAP_DEFS = {
       bgImage: "assets/backgrounds/serre.svg",
     },
     obstacles: [
-      // Murs asymétriques : trois salles à gauche, grande nef centrale, trois salles à droite
-      { x: 540, y: 26, w: 24, h: 104, type: "wall" },   // 26→130
-      { x: 540, y: 210, w: 24, h: 260, type: "wall" },  // 210→470 (porte 130→210)
-      { x: 540, y: 550, w: 24, h: 150, type: "wall" },  // 550→700 (porte 470→550)
-      { x: 540, y: 780, w: 24, h: 154, type: "wall" },  // 780→934 (porte 700→780)
-      { x: 26, y: 380, w: 194, h: 24, type: "wall" },   // 26→220
-      { x: 300, y: 380, w: 264, h: 24, type: "wall" },  // 300→564 (porte 220→300)
-      { x: 26, y: 660, w: 54, h: 24, type: "wall" },    // 26→80
-      { x: 160, y: 660, w: 404, h: 24, type: "wall" },  // 160→564 (porte 80→160)
-      { x: 1200, y: 26, w: 24, h: 94, type: "wall" },   // 26→120
-      { x: 1200, y: 200, w: 24, h: 270, type: "wall" }, // 200→470 (porte 120→200)
-      { x: 1200, y: 550, w: 24, h: 210, type: "wall" }, // 550→760 (porte 470→550)
-      { x: 1200, y: 840, w: 24, h: 94, type: "wall" },  // 840→934 (porte 760→840)
-      { x: 1224, y: 260, w: 226, h: 24, type: "wall" }, // 1224→1450
-      { x: 1530, y: 260, w: 144, h: 24, type: "wall" }, // 1530→1674 (porte 1450→1530)
-      { x: 1224, y: 650, w: 76, h: 24, type: "wall" },  // 1224→1300
-      { x: 1380, y: 650, w: 294, h: 24, type: "wall" }, // 1380→1674 (porte 1300→1380)
-      { x: 564, y: 760, w: 256, h: 24, type: "wall" },  // 564→820
-      { x: 900, y: 760, w: 300, h: 24, type: "wall" },  // 900→1200 (porte 820→900)
+      // Murs asymétriques : trois pièces à gauche, deux à droite
+      { x: 500, y: 26, w: 24, h: 74, type: "wall" },    // 26→100
+      { x: 500, y: 180, w: 24, h: 300, type: "wall" },  // 180→480 (porte 100→180)
+      { x: 500, y: 560, w: 24, h: 200, type: "wall" },  // 560→760 (porte 480→560)
+      { x: 500, y: 840, w: 24, h: 94, type: "wall" },   // 840→934 (porte 760→840)
+      { x: 26, y: 360, w: 74, h: 24, type: "wall" },    // 26→100
+      { x: 180, y: 360, w: 320, h: 24, type: "wall" },  // 180→500 (porte 100→180)
+      { x: 26, y: 660, w: 124, h: 24, type: "wall" },   // 26→150
+      { x: 230, y: 660, w: 270, h: 24, type: "wall" },  // 230→500 (porte 150→230)
+      // Aile est : deux pièces inégales
+      { x: 1200, y: 26, w: 24, h: 54, type: "wall" },   // 26→80
+      { x: 1200, y: 160, w: 24, h: 540, type: "wall" }, // 160→700 (porte 80→160)
+      { x: 1200, y: 780, w: 24, h: 154, type: "wall" }, // 780→934 (porte 700→780)
+      { x: 1224, y: 560, w: 96, h: 24, type: "wall" },  // 1224→1320
+      { x: 1400, y: 560, w: 274, h: 24, type: "wall" }, // 1400→1674 (porte 1320→1400)
       // Salle nord-ouest
       { x: 50, y: 26, w: 180, h: 32, type: "shelf" },
       { x: 90, y: 180, w: 130, h: 52, type: "table" },
@@ -549,7 +530,7 @@ const MAP_DEFS = {
       ring: { rx: 380, ry: 250 },
     },
     portals: [{ x: 980, y: 680 }, { x: 1520, y: 800 }],
-    lamps: [{ x: 880, y: 420 }, { x: 1420, y: 560 }],
+    lamps: [{ x: 880, y: 420 }, { x: 1450, y: 650 }],
     decor: {
       rugs: [
         { x: 80, y: 100, w: 320, h: 200, fill: "rgba(40,110,80,0.24)", stroke: "rgba(110,210,160,0.24)" },
@@ -568,6 +549,7 @@ const MAP_DEFS = {
   },
   chapelle: {
     id: "chapelle", name: "Chapelle Abandonnée", w: 1400, h: 1000, wall: 28,
+    desc: "Une chapelle aux vitraux brisés et aux bancs renversés.",
     theme: {
       bgTop: "#0b1024", bgBottom: "#1e2448", bgGlow: "rgba(120,140,255,0.16)",
       floorA: "#161c36", floorB: "#1d2546",
@@ -577,39 +559,31 @@ const MAP_DEFS = {
       bgImage: "assets/backgrounds/chapelle.svg",
     },
     obstacles: [
-      // Murs asymétriques : quatre pièces à gauche, nef centrale, trois à droite
-      { x: 480, y: 28, w: 24, h: 92, type: "wall" },    // 28→120
-      { x: 480, y: 200, w: 24, h: 220, type: "wall" },  // 200→420 (porte 120→200)
-      { x: 480, y: 500, w: 24, h: 100, type: "wall" },  // 500→600 (porte 420→500)
-      { x: 480, y: 680, w: 24, h: 140, type: "wall" },  // 680→820 (porte 600→680)
-      { x: 480, y: 900, w: 24, h: 72, type: "wall" },   // 900→972 (porte 820→900)
-      { x: 28, y: 320, w: 152, h: 24, type: "wall" },   // 28→180
-      { x: 260, y: 320, w: 244, h: 24, type: "wall" },  // 260→504 (porte 180→260)
-      { x: 28, y: 560, w: 292, h: 24, type: "wall" },   // 28→320
-      { x: 400, y: 560, w: 104, h: 24, type: "wall" },  // 400→504 (porte 320→400)
-      { x: 28, y: 760, w: 92, h: 24, type: "wall" },    // 28→120
-      { x: 200, y: 760, w: 304, h: 24, type: "wall" },  // 200→504 (porte 120→200)
-      { x: 900, y: 28, w: 24, h: 82, type: "wall" },    // 28→110
-      { x: 900, y: 190, w: 24, h: 270, type: "wall" },  // 190→460 (porte 110→190)
-      { x: 900, y: 540, w: 24, h: 220, type: "wall" },  // 540→760 (porte 460→540)
-      { x: 900, y: 840, w: 24, h: 132, type: "wall" },  // 840→972 (porte 760→840)
-      { x: 924, y: 260, w: 126, h: 24, type: "wall" },  // 924→1050
-      { x: 1130, y: 260, w: 242, h: 24, type: "wall" }, // 1130→1372 (porte 1050→1130)
-      { x: 924, y: 640, w: 276, h: 24, type: "wall" },  // 924→1200
-      { x: 1280, y: 640, w: 92, h: 24, type: "wall" },  // 1280→1372 (porte 1200→1280)
+      // Murs asymétriques : grande galerie ouest ouverte, aile est à trois pièces
+      { x: 480, y: 28, w: 24, h: 132, type: "wall" },   // 28→160
+      { x: 480, y: 240, w: 24, h: 380, type: "wall" },  // 240→620 (porte 160→240)
+      { x: 480, y: 700, w: 24, h: 272, type: "wall" },  // 700→972 (porte 620→700)
+      { x: 880, y: 28, w: 24, h: 92, type: "wall" },    // 28→120
+      { x: 880, y: 200, w: 24, h: 320, type: "wall" },  // 200→520 (porte 120→200)
+      { x: 880, y: 600, w: 24, h: 100, type: "wall" },  // 600→700 (porte 520→600)
+      { x: 880, y: 780, w: 24, h: 192, type: "wall" },  // 780→972 (porte 700→780)
+      { x: 904, y: 250, w: 146, h: 24, type: "wall" },  // 904→1050
+      { x: 1130, y: 250, w: 242, h: 24, type: "wall" }, // 1130→1372 (porte 1050→1130)
+      { x: 904, y: 620, w: 296, h: 24, type: "wall" },  // 904→1200
+      { x: 1280, y: 620, w: 92, h: 24, type: "wall" },  // 1280→1372 (porte 1200→1280)
       { x: 504, y: 700, w: 146, h: 24, type: "wall" },  // 504→650
-      { x: 730, y: 700, w: 170, h: 24, type: "wall" },  // 730→900 (porte 650→730)
+      { x: 730, y: 700, w: 150, h: 24, type: "wall" },  // 730→880 (porte 650→730)
       // Pièce nord-ouest
       { x: 55, y: 28, w: 170, h: 32, type: "shelf" },
       { x: 90, y: 150, w: 130, h: 52, type: "table" },
       // Pièce ouest 2
       { x: 100, y: 390, w: 140, h: 48, type: "sofa" },
-      { x: 260, y: 500, w: 120, h: 44, type: "table" },
+      { x: 140, y: 480, w: 120, h: 44, type: "table" },
       // Pièce ouest 3
-      { x: 90, y: 700, w: 150, h: 48, type: "fireplace" },
+      { x: 90, y: 628, w: 150, h: 48, type: "fireplace" },
       { x: 390, y: 700, w: 44, h: 44, type: "crate" },
       // Pièce sud-ouest
-      { x: 300, y: 820, w: 140, h: 48, type: "sofa" },
+      { x: 260, y: 830, w: 140, h: 48, type: "sofa" },
       { x: 90, y: 840, w: 120, h: 46, type: "table" },
       // Nef centrale
       { x: 680, y: 40, w: 42, h: 42, type: "statue" },
@@ -657,6 +631,7 @@ const MAP_DEFS = {
   },
   laboratoire: {
     id: "laboratoire", name: "Laboratoire Alchimique", w: 1600, h: 900, wall: 26,
+    desc: "Un laboratoire d'alchimiste aux fioles abandonnées.",
     theme: {
       bgTop: "#07140f", bgBottom: "#152a1e", bgGlow: "rgba(110,230,140,0.14)",
       floorA: "#112019", floorB: "#182c22",
@@ -666,30 +641,20 @@ const MAP_DEFS = {
       bgImage: "assets/backgrounds/laboratoire.svg",
     },
     obstacles: [
-      // Murs asymétriques : aile ouest, trois salles centrales, aile est reliée par portes
-      { x: 420, y: 26, w: 24, h: 134, type: "wall" },   // 26→160
-      { x: 420, y: 240, w: 24, h: 220, type: "wall" },  // 240→460 (porte 160→240)
-      { x: 420, y: 484, w: 24, h: 56, type: "wall" },   // 484→540
-      { x: 420, y: 620, w: 24, h: 100, type: "wall" },  // 620→720 (porte 540→620)
-      { x: 420, y: 800, w: 24, h: 74, type: "wall" },   // 800→874 (porte 720→800)
-      { x: 26, y: 460, w: 194, h: 24, type: "wall" },   // 26→220
-      { x: 300, y: 460, w: 144, h: 24, type: "wall" },  // 300→444 (porte 220→300)
-      { x: 444, y: 300, w: 176, h: 24, type: "wall" },  // 444→620
-      { x: 700, y: 300, w: 144, h: 24, type: "wall" },  // 700→844 (porte 620→700)
-      { x: 444, y: 640, w: 56, h: 24, type: "wall" },   // 444→500
-      { x: 580, y: 640, w: 264, h: 24, type: "wall" },  // 580→844 (porte 500→580)
-      { x: 820, y: 26, w: 24, h: 84, type: "wall" },    // 26→110
-      { x: 820, y: 190, w: 24, h: 370, type: "wall" },  // 190→560 (porte 110→190)
-      { x: 820, y: 640, w: 24, h: 234, type: "wall" },  // 640→874 (porte 560→640)
-      { x: 844, y: 430, w: 176, h: 24, type: "wall" },  // 844→1020
-      { x: 1100, y: 430, w: 120, h: 24, type: "wall" }, // 1100→1220 (porte 1020→1100)
-      { x: 1220, y: 26, w: 24, h: 114, type: "wall" },  // 26→140
-      { x: 1220, y: 220, w: 24, h: 460, type: "wall" }, // 220→680 (porte 140→220)
-      { x: 1220, y: 760, w: 24, h: 114, type: "wall" }, // 760→874 (porte 680→760)
-      { x: 1244, y: 340, w: 136, h: 24, type: "wall" }, // 1244→1380
-      { x: 1460, y: 340, w: 114, h: 24, type: "wall" }, // 1460→1574 (porte 1380→1460)
-      { x: 1244, y: 620, w: 36, h: 24, type: "wall" },  // 1244→1280
-      { x: 1360, y: 620, w: 214, h: 24, type: "wall" }, // 1360→1574 (porte 1280→1360)
+      // Murs asymétriques : deux pièces à gauche, trois à droite, grand centre
+      { x: 420, y: 26, w: 24, h: 194, type: "wall" },   // 26→220
+      { x: 420, y: 300, w: 24, h: 340, type: "wall" },  // 300→640 (porte 220→300)
+      { x: 420, y: 720, w: 24, h: 154, type: "wall" },  // 720→874 (porte 640→720)
+      { x: 26, y: 460, w: 74, h: 24, type: "wall" },    // 26→100
+      { x: 180, y: 460, w: 240, h: 24, type: "wall" },  // 180→420 (porte 100→180)
+      { x: 1220, y: 26, w: 24, h: 74, type: "wall" },   // 26→100
+      { x: 1220, y: 180, w: 24, h: 340, type: "wall" }, // 180→520 (porte 100→180)
+      { x: 1220, y: 600, w: 24, h: 100, type: "wall" }, // 600→700 (porte 520→600)
+      { x: 1220, y: 780, w: 24, h: 94, type: "wall" },  // 780→874 (porte 700→780)
+      { x: 1244, y: 260, w: 56, h: 24, type: "wall" },  // 1244→1300
+      { x: 1380, y: 260, w: 194, h: 24, type: "wall" }, // 1380→1574 (porte 1300→1380)
+      { x: 1244, y: 620, w: 176, h: 24, type: "wall" }, // 1244→1420
+      { x: 1500, y: 620, w: 74, h: 24, type: "wall" },  // 1500→1574 (porte 1420→1500)
       // Aile nord-ouest
       { x: 55, y: 26, w: 180, h: 32, type: "shelf" },
       { x: 90, y: 130, w: 140, h: 52, type: "table" },
@@ -749,6 +714,7 @@ const MAP_DEFS = {
   },
   neige: {
     id: "neige", name: "Manoir de Glace", w: 1600, h: 950, wall: 28,
+    desc: "Un manoir gelé au sol traître et glissant.",
     slippery: true,
     theme: {
       bgTop: "#081626", bgBottom: "#2a4664", bgGlow: "rgba(160,215,255,0.18)",
@@ -759,25 +725,20 @@ const MAP_DEFS = {
       bgImage: "assets/backgrounds/neige.svg",
     },
     obstacles: [
-      // Murs asymétriques : trois pièces à gauche, grand hall glacé, trois pièces à droite
-      { x: 480, y: 28, w: 24, h: 92, type: "wall" },   // 28→120
-      { x: 480, y: 200, w: 24, h: 250, type: "wall" }, // 200→450 (porte 120→200)
-      { x: 480, y: 530, w: 24, h: 120, type: "wall" }, // 530→650 (porte 450→530)
-      { x: 480, y: 730, w: 24, h: 192, type: "wall" }, // 730→922 (porte 650→730)
-      { x: 28, y: 360, w: 152, h: 24, type: "wall" },  // 28→180
-      { x: 260, y: 360, w: 244, h: 24, type: "wall" }, // 260→504 (porte 180→260)
-      { x: 28, y: 620, w: 312, h: 24, type: "wall" },  // 28→340
-      { x: 420, y: 620, w: 84, h: 24, type: "wall" },  // 420→504 (porte 340→420)
-      { x: 1120, y: 28, w: 24, h: 112, type: "wall" }, // 28→140
-      { x: 1120, y: 220, w: 24, h: 200, type: "wall" },// 220→420 (porte 140→220)
-      { x: 1120, y: 500, w: 24, h: 160, type: "wall" },// 500→660 (porte 420→500)
-      { x: 1120, y: 730, w: 24, h: 192, type: "wall" },// 730→922 (porte 660→730)
-      { x: 1144, y: 320, w: 196, h: 24, type: "wall" },// 1144→1340
-      { x: 1420, y: 320, w: 152, h: 24, type: "wall" },// 1420→1572 (porte 1340→1420)
-      { x: 1144, y: 600, w: 56, h: 24, type: "wall" }, // 1144→1200
-      { x: 1280, y: 600, w: 292, h: 24, type: "wall" },// 1280→1572 (porte 1200→1280)
-      { x: 504, y: 760, w: 256, h: 24, type: "wall" }, // 504→760
-      { x: 840, y: 760, w: 280, h: 24, type: "wall" }, // 840→1120 (porte 760→840)
+      // Murs asymétriques : deux grandes pièces à gauche, trois à droite
+      { x: 480, y: 28, w: 24, h: 172, type: "wall" },   // 28→200
+      { x: 480, y: 280, w: 24, h: 480, type: "wall" },  // 280→760 (porte 200→280)
+      { x: 480, y: 840, w: 24, h: 82, type: "wall" },   // 840→922 (porte 760→840)
+      { x: 28, y: 600, w: 92, h: 24, type: "wall" },    // 28→120
+      { x: 200, y: 600, w: 280, h: 24, type: "wall" },  // 200→480 (porte 120→200)
+      { x: 1120, y: 28, w: 24, h: 92, type: "wall" },   // 28→120
+      { x: 1120, y: 200, w: 24, h: 260, type: "wall" }, // 200→460 (porte 120→200)
+      { x: 1120, y: 540, w: 24, h: 160, type: "wall" }, // 540→700 (porte 460→540)
+      { x: 1120, y: 780, w: 24, h: 142, type: "wall" }, // 780→922 (porte 700→780)
+      { x: 1144, y: 300, w: 156, h: 24, type: "wall" }, // 1144→1300
+      { x: 1380, y: 300, w: 192, h: 24, type: "wall" }, // 1380→1572 (porte 1300→1380)
+      { x: 1144, y: 650, w: 156, h: 24, type: "wall" }, // 1144→1300
+      { x: 1380, y: 650, w: 192, h: 24, type: "wall" }, // 1380→1572 (porte 1300→1380)
       // Pièce nord-ouest
       { x: 55, y: 28, w: 170, h: 32, type: "shelf" },
       { x: 90, y: 160, w: 130, h: 52, type: "table" },
@@ -831,37 +792,62 @@ const MAP_DEFS = {
   },
 };
 const DEFAULT_MAP_ID = "manoir";
-let selectedMapId = DEFAULT_MAP_ID;   // carte choisie par l'hôte (synchronisée aux invités)
-let ACTIVE_MAP = MAP_DEFS[DEFAULT_MAP_ID];
+const MAP_RANDOM_ID = "random";       // sentinelle : carte tirée au sort (à chaque nouvelle manche)
+let selectedMapId = MAP_RANDOM_ID;    // sélection de l'hôte (sentinelle acceptée), synchronisée aux invités
+let ACTIVE_MAP = MAP_DEFS[DEFAULT_MAP_ID];   // toujours une carte concrète
 let activePortals = (ACTIVE_MAP.portals || []).map((p) => ({ x: p.x, y: p.y }));
 let portalRelocateCd = 0;
+let activeLamps = (ACTIVE_MAP.lamps || []).map((p) => ({ x: p.x, y: p.y }));
+let lampRelocateCd = 0;
 function getMapDef(id) {
   return (typeof id === "string" && Object.prototype.hasOwnProperty.call(MAP_DEFS, id)) ? MAP_DEFS[id] : null;
 }
+/* Résout une sélection (sentinelle « aléatoire », id inconnu, undefined) en un id CONCRET de MAP_DEFS.
+   Avec plusieurs cartes, on évite de retirer celle qui est déjà active (pas de doublon d'affilée). */
+function resolveMapId(sel) {
+  if (typeof sel === "string" && getMapDef(sel)) return sel;
+  const ids = Object.keys(MAP_DEFS);
+  if (!ids.length) return DEFAULT_MAP_ID;
+  const current = ACTIVE_MAP ? ACTIVE_MAP.id : null;
+  const pool = (ids.length > 1 && current) ? ids.filter((id) => id !== current) : ids;
+  const list = pool.length ? pool : ids;
+  return list[Math.floor(Math.random() * list.length)];
+}
+/* Applique une carte : la sentinelle « aléatoire » est résolue ici en carte concrète.
+   Retourne l'id concret appliqué (ACTIVE_MAP est toujours une carte concrète après l'appel). */
 function setActiveMap(id) {
-  const m = getMapDef(id);
+  const resolved = resolveMapId(id);
+  const m = getMapDef(resolved);
   if (!m) return false;
   ACTIVE_MAP = m;
-  selectedMapId = id;
+  // On conserve la sentinelle dans la sélection (elle sera retirée au lancement de la manche) ;
+  // sinon la sélection retient la carte concrète.
+  selectedMapId = (id === MAP_RANDOM_ID) ? MAP_RANDOM_ID : resolved;
   WORLD_W = m.w; WORLD_H = m.h; WALL = m.wall;
   OBSTACLES = m.obstacles || [];
   activePortals = (m.portals || []).map((p) => ({ x: p.x, y: p.y }));
   portalRelocateCd = 0;
-  return true;
+  activeLamps = (m.lamps || []).map((p) => ({ x: p.x, y: p.y }));
+  lampRelocateCd = 0;
+  return resolved;
 }
 function getSelectedMapId() {
+  // La sentinelle est conservée : c'est setActiveMap qui tire la carte concrète au bon moment.
+  if (selectedMapId === MAP_RANDOM_ID) return MAP_RANDOM_ID;
   return getMapDef(selectedMapId) ? selectedMapId : DEFAULT_MAP_ID;
 }
-/* Choix de carte (hôte) : local avant la création du salon, diffusé ensuite aux invités. */
+/* Choix de carte (hôte) : local avant la création du salon, diffusé ensuite aux invités.
+   Accepte MAP_RANDOM_ID : la carte concrète est tirée tout de suite (placement et rendu valides). */
 function hostSelectMap(id) {
-  const m = getMapDef(id);
-  if (!m) return false;
+  if (typeof id !== "string" || !id) return false;
+  if (id !== MAP_RANDOM_ID && !getMapDef(id)) return false;
   // Carte modifiable dans le menu, le salon ou à la fin de partie (pas en pleine partie).
   if (phase !== "menu" && phase !== "room" && phase !== "over") return false;
   // En salon ou en fin de partie, seul l'hôte peut changer de carte (un invité ne doit pas désynchroniser la salle).
   if (phase !== "menu" && !isHost) return false;
   selectedMapId = id;
-  setActiveMap(id);
+  const mapId = setActiveMap(id);
+  if (!mapId) return false;
   // En salon : repousser les joueurs déjà présents hors des obstacles/murs de la nouvelle carte.
   if (phase === "room" && typeof players !== "undefined" && players) {
     for (const pid in players) {
@@ -872,18 +858,25 @@ function hostSelectMap(id) {
     }
   }
   if (typeof isHost !== "undefined" && isHost && typeof broadcastToAll === "function") {
-    try { broadcastToAll({ type: "map", mapId: id }); } catch (e) {}
+    try { broadcastToAll({ type: "map", selected: id, mapId }); } catch (e) {}
   }
   if (typeof resize === "function") { try { resize(); } catch (e) {} }
   return true;
 }
-/* Applique la carte choisie par l'hôte (invités : welcome, message "map", monde). */
-function applyMapFromHost(id) {
-  if (!getMapDef(id)) return false;
-  if (!(ACTIVE_MAP && ACTIVE_MAP.id === id)) {
-    if (!setActiveMap(id)) return false;
+/* Applique la carte choisie par l'hôte (invités : welcome, message "map", monde).
+   Accepte la nouvelle forme { selected, mapId } et l'ancienne { mapId } (ou un id brut). */
+function applyMapFromHost(msg) {
+  const isObj = !!msg && typeof msg === "object";
+  const rawSel = isObj ? (msg.selected != null ? msg.selected : msg.mapId) : msg;
+  const rawMap = isObj ? (msg.mapId != null ? msg.mapId : msg.selected) : msg;
+  // La carte concrète de l'hôte prime ; sinon on résout la sélection brute (sentinelle incluse).
+  const resolved = (typeof rawMap === "string" && getMapDef(rawMap)) ? rawMap : resolveMapId(rawSel);
+  if (!(ACTIVE_MAP && ACTIVE_MAP.id === resolved)) {
+    if (!setActiveMap(resolved)) return false;
     if (typeof resize === "function") { try { resize(); } catch (e) {} }
   }
+  // La sélection affichée reste celle de l'hôte (sentinelle « aléatoire » comprise).
+  selectedMapId = (typeof rawSel === "string" && rawSel) ? rawSel : resolved;
   // Rafraîchir l'UI carte (sélecteurs + libellé du salon) sans jamais reboucler sur le réseau.
   if (typeof syncMapUI === "function") { try { syncMapUI(); } catch (e) {} }
   return true;

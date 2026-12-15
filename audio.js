@@ -30,6 +30,10 @@
   let muteState = false, hiddenSuspended = false;
   let volume = 1;                     // volume général 0..1 (indépendant du mute)
   let modeKey = "stopped";
+  // Ambiance de carte : ambKey = id de carte résolu (ou "none"), ambCur = profil (ou null).
+  // ambAppliedKey = dernière ambiance réellement appliquée à la piste active (pour le fondu croisé).
+  let ambKey = "none", ambCur = null, ambAppliedKey = "none";
+  let ambCachedMap = null, ambCachedTheme = null;
   let nextHeart = 0;
   let finaleRamp = 0, finaleEntered = 0, wasFinale = false;
 
@@ -450,12 +454,24 @@
   /* ---------------- Moteur de pistes ---------------- */
   function createLoopTrack(key, cfg) {
     const t0 = nowT();
+    const prof = ambCur;                // profil d'ambiance figé sur la piste (suit le fondu croisé)
     const input = ctx.createGain(); input.gain.value = cfg.level == null ? 1 : cfg.level;
     const out = ctx.createGain(); out.gain.setValueAtTime(0.0001, t0);
     input.connect(out); out.connect(musicBus);
     const nodes = [input, out];
-    if (cfg.rev) { const rv = ctx.createGain(); rv.gain.value = cfg.rev; out.connect(rv); rv.connect(reverb); nodes.push(rv); }
-    const tr = { key: key, bpm: cfg.bpm, subdiv: cfg.subdiv || 4, input: input, out: out, step: 0, nextTime: t0 + 0.08, alive: true, render: cfg.render, nodes: nodes };
+    // Envoi réverbération modulé par la carte (borné pour éviter toute surcharge).
+    const revAmt = clamp((cfg.rev || 0) * (prof && prof.rev != null ? prof.rev : 1), 0, 0.85);
+    if (revAmt > 0.005) { const rv = ctx.createGain(); rv.gain.value = revAmt; out.connect(rv); rv.connect(reverb); nodes.push(rv); }
+    // Écho propre à la piste (libéré avec tr.nodes au fondu croisé / stopAll) : couleur "grand volume" par carte.
+    if (prof && prof.delay > 0.01) {
+      const dl = ctx.createDelay(1.4); dl.delayTime.value = prof.delayTime || 0.34;
+      const fb = ctx.createGain(); fb.gain.value = clamp(prof.delayFb == null ? 0.28 : prof.delayFb, 0.05, 0.5);
+      const lp = ctx.createBiquadFilter(); lp.type = "lowpass"; lp.frequency.value = prof.delayCut || 1600; lp.Q.value = 0.4;
+      const wet = ctx.createGain(); wet.gain.value = clamp(prof.delay, 0, 0.5);
+      out.connect(dl); dl.connect(lp); lp.connect(fb); fb.connect(dl); lp.connect(wet); wet.connect(reverb);
+      nodes.push(dl, lp, fb, wet);
+    }
+    const tr = { key: key, bpm: cfg.bpm, subdiv: cfg.subdiv || 4, input: input, out: out, step: 0, nextTime: t0 + 0.08, alive: true, render: cfg.render, nodes: nodes, amb: prof };
     if (cfg.layers) {
       tr.layerNodes = {};
       ["pulse", "perc", "diss"].forEach((n) => {
@@ -564,11 +580,24 @@
   }
 
   function applyMode() {
+    refreshAmbience();
     const key = computeMode();
     if (!ctx) { modeKey = key; return; }
-    if (key === modeKey && active.has(key)) return;
+    const sameMode = key === modeKey && active.has(key);
+    const ambChanged = ambKey !== ambAppliedKey;
+    if (sameMode && !ambChanged) return;
+    if (sameMode && ambChanged) {
+      // Même mode, nouvelle carte : fondu croisé ancienne piste → nouvelle piste (sans rejouer de stinger).
+      // L'ancienne piste passe en zombie, ses nœuds (y compris écho) sont libérés après le fondu.
+      ambAppliedKey = ambKey;
+      stopLoopTracks(null, 0.9);
+      ensureTrack(key, 1.0);
+      updateLayerGains();
+      return;
+    }
     const prevKey = modeKey;
     modeKey = key;
+    ambAppliedKey = ambKey;
     if (key === "menu") {
       stopLoopTracks("menu", 1.0);
       ensureTrack("menu", 1.4);
@@ -638,6 +667,7 @@
   function renderMenu(tr, t, step, sd) {
     const s = step % 16, bar = Math.floor(step / 16) % 8, ch = MENU_CHORDS[bar];
     const barDur = sd * 16;
+    renderAmbience(tr, t, s, sd, step);
     if (bar === 0 && s === 0) {
       // thème principal énoncé doucement à la cloche (motif signature)
       [[0, 74], [2, 69], [4, 77], [8, 76], [10, 74], [12, 69]].forEach((n) => {
@@ -684,6 +714,7 @@
   function renderTracker(tr, t, step, sd) {
     const s = step % 16, bar = Math.floor(step / 16) % 8, ch = GAME_CHORDS[bar];
     const barDur = sd * 16, T = layers.tension;
+    renderAmbience(tr, t, s, sd, step);
     if (s === 0) {
       vPad(tr.input, t, ch.pad, barDur * 0.95, { gain: 0.021, cutoff: 620 + 420 * T, attack: 0.45, release: 0.9, type: "sawtooth", detune: 8, voices: 2 });
       vKick(tr.input, t, { gain: 0.4, dur: 0.3, f0: 150 });
@@ -697,7 +728,7 @@
       const vel = s % 4 === 0 ? 1 : (s % 2 === 0 ? 0.84 : 0.72);
       vBass(tr.input, t, mtof(ch.r + bo), sd * 1.15, { gain: 0.19 * vel, attack: 0.006, decay: 0.1, sustain: 0.4, release: 0.07, saw: 0.95, cutoff: 950 + 350 * T, cutoffPeak: 480 + 250 * T, q: 1.6, detune: -5 });
     }
-    if (s % 2 === 0) vHat(tr.input, t, (s % 4 === 2) ? 0.052 : 0.028, 0.04);
+    if (s % 2 === 0) vHat(tr.input, t, ((s % 4 === 2) ? 0.052 : 0.028) * ambPerc(tr), 0.04);
     if (s === 3 || s === 6 || s === 11 || s === 14) {
       const v = s === 11 ? 1 : (s === 3 ? 0.8 : 0.68);
       vBlip(tr.input, t, 880, 760, 0.045, { types: ["triangle"], gain: 0.05 * v, attack: 0.001 });
@@ -728,6 +759,7 @@
   function renderGhost(tr, t, step, sd) {
     const s = step % 16, bar = Math.floor(step / 16) % 8, ch = GHOST_CHORDS[bar];
     const barDur = sd * 16, T = layers.tension;
+    renderAmbience(tr, t, s, sd, step);
     if (s === 0) {
       vPad(tr.input, t, ch.pad, barDur * 0.95, { gain: 0.027, cutoff: 560 + 250 * T, attack: 0.9, release: 1.5, type: "sawtooth", detune: 11, voices: 2 });
       vBass(tr.input, t, mtof(ch.r), sd * 7, { gain: 0.26, attack: 0.03, decay: 1.2, sustain: 0.58, release: 0.45, cutoff: 330, cutoffPeak: 520, harm: 0.3 });
@@ -748,8 +780,9 @@
       vBass(tr.input, t, mtof(ch.r + off), sd * 0.95, { gain: 0.16 * acc, attack: 0.012, decay: 0.12, sustain: 0.32, release: 0.12, saw: 1.0, cutoff: 540 + 250 * T, cutoffPeak: 1000, q: 3.0, detune: -7 });
     }
     if (s === 4 || s === 12) {
-      vNoise(tr.input, t, 0.03, { type: "bandpass", f0: s === 4 ? 2300 : 1900, q: 2.2, gain: 0.055, attack: 0.001, pan: -0.22 });
-      vBlip(tr.input, t, s === 4 ? 1250 : 1050, s === 4 ? 1100 : 940, 0.04, { types: ["triangle"], gain: 0.03, attack: 0.001, pan: -0.22 });
+      const gp = ambPerc(tr);
+      vNoise(tr.input, t, 0.03, { type: "bandpass", f0: s === 4 ? 2300 : 1900, q: 2.2, gain: 0.055 * gp, attack: 0.001, pan: -0.22 });
+      vBlip(tr.input, t, s === 4 ? 1250 : 1050, s === 4 ? 1100 : 940, 0.04, { types: ["triangle"], gain: 0.03 * gp, attack: 0.001, pan: -0.22 });
     }
     if (s === 14 && bar % 2 === 0) vNoise(tr.input, t, 0.3, { type: "bandpass", f0: 800, f1: 1400, q: 1.3, gain: 0.05, attack: 0.08, hold: 0.08, pan: 0.3 });
     // mélodie : version boîte à musique faussée du motif
@@ -774,6 +807,7 @@
     const s = step % 16, bar = Math.floor(step / 16) % 8, ch = GAME_CHORDS[bar];
     const barDur = sd * 16, R = clamp(finaleRamp, 0, 1), gh = state.role === "ghost";
     const bellNote = ch.r + 12;
+    renderAmbience(tr, t, s, sd, step);
     if (s === 0) {
       vPad(tr.input, t, ch.pad, barDur * 0.95, { gain: 0.023 + 0.006 * R, cutoff: 650 + 1000 * R, cutoffEnd: 800 + 1400 * R, attack: 0.35, release: 0.8, type: "sawtooth", detune: 9, voices: 2 });
       vBell(tr.input, t, mtof(bellNote), { gain: (0.14 + 0.05 * R), dur: 2.3, ratio: 2.76, index: 1.7 + 0.7 * R, hum: 0.4, pan: -0.12 });
@@ -799,8 +833,9 @@
       const vel = s % 4 === 0 ? 1 : (s % 2 === 0 ? 0.84 : 0.74);
       vBass(tr.input, t, mtof(ch.r + bo), sd * 1.05, { gain: (0.18 + 0.035 * R) * vel, attack: 0.006, decay: 0.09, sustain: 0.4, release: 0.06, saw: 0.95, cutoff: 950 + 700 * R, cutoffPeak: 500 + 400 * R, q: 1.6, detune: gh ? -8 : -5 });
     }
-    if (s % 2 === 0) vHat(tr.input, t, (s % 4 === 2) ? 0.055 : 0.032, 0.04);
-    else if (R > 0.25) vHat(tr.input, t, 0.024 + 0.014 * R, 0.03);
+    const fp = ambPerc(tr);
+    if (s % 2 === 0) vHat(tr.input, t, ((s % 4 === 2) ? 0.055 : 0.032) * fp, 0.04);
+    else if (R > 0.25) vHat(tr.input, t, (0.024 + 0.014 * R) * fp, 0.03);
     const arp = [ch.pad[0] + 12, ch.pad[1] + 12, ch.pad[2] + 12, ch.pad[0] + 24];
     const note = arp[FINALE_ARP_SEQ[s] % 4];
     const acc = s % 4 === 0 ? 1.15 : (s % 2 === 0 ? 0.9 : 0.72);
@@ -828,16 +863,17 @@
       });
     }
     if (L.perc > 0.03) {
+      const pp = ambPerc(tr);
       if (cfg.percPattern === "toms") {
-        if (s === 3 || s === 11) vDrum(tr.layerNodes.perc, t, s === 3 ? 122 : 102, 68, 0.24, { gain: 0.115 });
-        if (s === 7) vDrum(tr.layerNodes.perc, t, 144, 84, 0.2, { gain: 0.095 });
-        if (s === 15) vNoise(tr.layerNodes.perc, t, 0.1, { type: "bandpass", f0: 1600, f1: 1200, q: 0.8, gain: 0.065, attack: 0.002 });
+        if (s === 3 || s === 11) vDrum(tr.layerNodes.perc, t, s === 3 ? 122 : 102, 68, 0.24, { gain: 0.115 * pp });
+        if (s === 7) vDrum(tr.layerNodes.perc, t, 144, 84, 0.2, { gain: 0.095 * pp });
+        if (s === 15) vNoise(tr.layerNodes.perc, t, 0.1, { type: "bandpass", f0: 1600, f1: 1200, q: 0.8, gain: 0.065 * pp, attack: 0.002 });
       } else {
-        if (s === 0) vDrum(tr.layerNodes.perc, t, 100, 60, 0.36, { gain: 0.17 });
-        if (s === 6) vDrum(tr.layerNodes.perc, t, 132, 82, 0.24, { gain: 0.1 });
-        if (s === 14) vDrum(tr.layerNodes.perc, t, 114, 72, 0.26, { gain: 0.1 });
-        if (s === 8 && cfg.backbeat !== false) vSnare(tr.layerNodes.perc, t, 0.11);
-        if (s % 2 === 1) vHat(tr.layerNodes.perc, t, 0.05, 0.035);
+        if (s === 0) vDrum(tr.layerNodes.perc, t, 100, 60, 0.36, { gain: 0.17 * pp });
+        if (s === 6) vDrum(tr.layerNodes.perc, t, 132, 82, 0.24, { gain: 0.1 * pp });
+        if (s === 14) vDrum(tr.layerNodes.perc, t, 114, 72, 0.26, { gain: 0.1 * pp });
+        if (s === 8 && cfg.backbeat !== false) vSnare(tr.layerNodes.perc, t, 0.11 * pp);
+        if (s % 2 === 1) vHat(tr.layerNodes.perc, t, 0.05 * pp, 0.035);
       }
     }
     if (L.diss > 0.03 && s === 0) {
@@ -851,6 +887,7 @@
   const WIN_SPARK = [[74, 78, 81, 86], [71, 74, 78, 83], [67, 71, 74, 79], [69, 73, 76, 81]];
   function renderOverWin(tr, t, step, sd) {
     const s = step % 16, bar = Math.floor(step / 16) % 4, barDur = sd * 16;
+    renderAmbience(tr, t, s, sd, step);
     if (s === 0) {
       vPad(tr.input, t, WIN_PADS[bar], barDur * 0.85, { gain: 0.025, cutoff: 950, cutoffEnd: 1300, attack: 1.3, release: 2.0, type: "sawtooth", detune: 8, voices: 2 });
       vBass(tr.input, t, mtof(WIN_PADS[bar][0] - 12), barDur * 0.6, { gain: 0.13, attack: 0.4, decay: 1.2, sustain: 0.6, release: 1.2, cutoff: 300, harm: 0.25 });
@@ -863,6 +900,7 @@
   const LOSE_PADS = [[50, 53, 57, 62], [46, 53, 58, 62], [43, 50, 55, 58], [50, 53, 57, 63]];
   function renderOverLose(tr, t, step, sd) {
     const s = step % 16, bar = Math.floor(step / 16) % 4, barDur = sd * 16;
+    renderAmbience(tr, t, s, sd, step);
     if (s === 0) {
       vPad(tr.input, t, LOSE_PADS[bar], barDur * 0.85, { gain: 0.027, cutoff: 520, attack: 1.4, release: 2.2, type: "sawtooth", detune: 11, voices: 2 });
       vBass(tr.input, t, mtof(LOSE_PADS[bar][0] - 12), barDur * 0.7, { gain: 0.14, attack: 0.5, decay: 1.4, sustain: 0.6, release: 1.4, cutoff: 260, harm: 0.25 });
@@ -878,6 +916,211 @@
     "over:win": { bpm: 60, subdiv: 4, level: 0.85, rev: 0.45, render: renderOverWin },
     "over:lose": { bpm: 60, subdiv: 4, level: 0.85, rev: 0.45, render: renderOverLose }
   };
+
+  /* ============================================================
+     AMBIANCE DE CARTE — couche discrète greffée sur le séquenceur existant
+     Chaque carte (MAP_DEFS dans config.js) teinte la piste en cours :
+     - drone tenu re-programmé à chaque mesure (vPad, auto-libéré par onended)
+     - réverbération / écho propres à la piste (nœuds dans tr.nodes)
+     - densité de percussions (hats / couche perc)
+     - accents d'ambiance occasionnels (goutte, vent, chœur, bourdon, etc.)
+     Tout est optionnel : sans ACTIVE_MAP, carte inconnue ou WebAudio absent,
+     ambCur vaut null et le moteur se comporte exactement comme avant.
+     ============================================================ */
+  const DEFAULT_SCALE = [0, 3, 7, 10, 12]; // mineur pentatonique (relative à la fondamentale)
+  // Profils : root = note MIDI de drone, drone = intervalles (demi-tons), accents = événements
+  // { kind, every (mesures), offset (pas dans la mesure 0..15), gain, pan?, dur? }.
+  const MAP_AMBIENCE = {
+    manoir: { // Manoir Hanté : couleur d'origine, grave boisé et cloche lointaine
+      root: 38, drone: [0, 12, 19], scale: [0, 3, 7, 10, 12],
+      wave: "sawtooth", cutoff: 520, q: 0.5, detune: 7, voices: 1, droneGain: 0.019,
+      rev: 1.0, delay: 0.16, delayTime: 0.34, delayFb: 0.28, perc: 1.0,
+      accents: [{ kind: "chime", every: 4, offset: 8, gain: 1 }]
+    },
+    cave: { // Cave Voûtée : quinte ouverte sombre, gouttes d'eau et longue réverbération
+      root: 38, drone: [0, 7, 12], scale: [0, 2, 3, 7, 10],
+      wave: "triangle", cutoff: 360, q: 0.7, detune: 4, voices: 1, droneGain: 0.023,
+      rev: 1.35, delay: 0.34, delayTime: 0.42, delayFb: 0.36, perc: 0.82,
+      accents: [{ kind: "drip", every: 2, offset: 5, gain: 1 }, { kind: "drip", every: 3, offset: 11, gain: 0.7, pan: 0.32 }]
+    },
+    crypte: { // Crypte Maudite : drone très grave, cloche funèbre tous les 4 cycles
+      root: 36, drone: [0, 7, 12], scale: [0, 1, 3, 7, 10],
+      wave: "sawtooth", cutoff: 300, q: 0.6, detune: 9, voices: 1, droneGain: 0.021,
+      rev: 1.3, delay: 0.28, delayTime: 0.46, delayFb: 0.34, perc: 0.85,
+      accents: [{ kind: "toll", every: 4, offset: 0, gain: 1 }]
+    },
+    catacombes: { // Catacombes : timbre sec, os qui s'entrechoquent et craquements
+      root: 38, drone: [0, 7, 15], scale: [0, 1, 3, 7, 10],
+      wave: "triangle", cutoff: 400, q: 0.6, detune: 5, voices: 1, droneGain: 0.021,
+      rev: 1.15, delay: 0.22, delayTime: 0.3, delayFb: 0.26, perc: 0.92,
+      accents: [{ kind: "rattle", every: 3, offset: 7, gain: 1 }, { kind: "creak", every: 5, offset: 10, gain: 0.8 }]
+    },
+    grenier: { // Grenier Poussiéreux : bois chaud, courant d'air et grincements
+      root: 41, drone: [0, 7, 12, 16], scale: [0, 2, 4, 7, 9],
+      wave: "sawtooth", cutoff: 560, q: 0.5, detune: 6, voices: 1, droneGain: 0.018,
+      rev: 0.95, delay: 0.14, delayTime: 0.28, delayFb: 0.24, perc: 1.02,
+      accents: [{ kind: "wind", every: 2, offset: 6, gain: 0.9, dur: 2.0 }, { kind: "creak", every: 5, offset: 13, gain: 0.7 }]
+    },
+    serre: { // Serre Oubliée : accord majeur clair, feuillage et carillon végétal
+      root: 43, drone: [0, 4, 7, 12], scale: [0, 2, 4, 7, 9, 12],
+      wave: "triangle", cutoff: 700, q: 0.5, detune: 5, voices: 1, droneGain: 0.018,
+      rev: 1.2, delay: 0.3, delayTime: 0.36, delayFb: 0.32, perc: 0.95,
+      accents: [{ kind: "rustle", every: 2, offset: 12, gain: 1 }, { kind: "chime", every: 4, offset: 4, gain: 0.8, pan: 0.25 }]
+    },
+    chapelle: { // Chapelle Abandonnée : nappe orgue, chœur lointain et glas
+      root: 36, drone: [0, 7, 12, 16], scale: [0, 2, 4, 7, 9],
+      wave: "sawtooth", cutoff: 880, q: 0.4, detune: 10, voices: 2, droneGain: 0.014,
+      rev: 1.65, delay: 0.4, delayTime: 0.5, delayFb: 0.38, perc: 0.78,
+      accents: [{ kind: "choir", every: 3, offset: 0, gain: 0.9 }, { kind: "toll", every: 6, offset: 8, gain: 0.7 }]
+    },
+    laboratoire: { // Laboratoire Alchimique : cluster triton, bourdon électrique et bulles
+      root: 38, drone: [0, 6, 7], scale: [0, 1, 6, 7, 11],
+      wave: "square", cutoff: 260, q: 1.4, detune: 3, voices: 1, droneGain: 0.015,
+      rev: 0.85, delay: 0.26, delayTime: 0.24, delayFb: 0.3, perc: 0.9,
+      accents: [{ kind: "hum", every: 2, offset: 4, gain: 1 }, { kind: "bubble", every: 3, offset: 9, gain: 0.8 }]
+    },
+    neige: { // Manoir de Glace : sinus cristallins, vent froid et éclats de glace
+      root: 40, drone: [0, 7, 12, 19], scale: [0, 2, 4, 7, 11],
+      wave: "sine", cutoff: 1100, q: 0.4, detune: 9, voices: 2, droneGain: 0.018,
+      rev: 1.55, delay: 0.4, delayTime: 0.48, delayFb: 0.36, perc: 0.8,
+      accents: [{ kind: "wind", every: 2, offset: 2, gain: 0.95, dur: 2.4 }, { kind: "ice", every: 3, offset: 10, gain: 0.9, pan: -0.2 }]
+    }
+  };
+
+  // Multiplicateur de percussions du profil (1 si aucun profil).
+  function ambPerc(tr) { return tr && tr.amb && tr.amb.perc != null ? tr.amb.perc : 1; }
+
+  // Teinte theme.bgTop (hex) → léger décalage de brillance (-1..1), 0 si absent/invalide.
+  function themeLift(theme) {
+    try {
+      if (!theme || typeof theme.bgTop !== "string") return 0;
+      const m = /^#?([0-9a-f]{6})$/i.exec(theme.bgTop.trim());
+      if (!m) return 0;
+      const n = parseInt(m[1], 16);
+      const lum = (0.2126 * ((n >> 16) & 255) + 0.7152 * ((n >> 8) & 255) + 0.0722 * (n & 255)) / 255;
+      return clamp((lum - 0.08) * 4, -1, 1);
+    } catch (e) { return 0; }
+  }
+
+  // Résout la carte active en profil d'ambiance (copie + teinte du thème). Ne jette jamais.
+  function resolveAmbience(def, theme) {
+    const lift = themeLift(theme);
+    const p = Object.assign({}, def);
+    p.id = def.id;
+    p.cutoff = def.cutoff * (1 + lift * 0.14);
+    p.droneGain = def.droneGain * (1 + lift * 0.12);
+    p.scale = def.scale || DEFAULT_SCALE;
+    p.accents = def.accents || [];
+    return p;
+  }
+
+  // Lit ACTIVE_MAP (défini par config.js, chargé après audio.js) et met à jour ambKey / ambCur.
+  // Mémorise la dernière carte vue pour ne rien réallouer tant qu'elle ne change pas.
+  function refreshAmbience() {
+    let map = null;
+    try { if (typeof ACTIVE_MAP !== "undefined" && ACTIVE_MAP) map = ACTIVE_MAP; } catch (e) { map = null; }
+    const theme = map && map.theme ? map.theme : null;
+    if (map === ambCachedMap && theme === ambCachedTheme) return;
+    ambCachedMap = map; ambCachedTheme = theme;
+    let def = null;
+    try {
+      const id = map && typeof map.id === "string" ? map.id : "";
+      if (id && Object.prototype.hasOwnProperty.call(MAP_AMBIENCE, id)) def = Object.assign({ id: id }, MAP_AMBIENCE[id]);
+    } catch (e) { def = null; }
+    if (!def) { ambCur = null; ambKey = "none"; return; }
+    ambCur = resolveAmbience(def, theme);
+    ambKey = def.id;
+  }
+
+  // Note d'accent issue de la gamme du profil (index déterministe).
+  function ambNote(P, idx, oct) {
+    const sc = P.scale && P.scale.length ? P.scale : DEFAULT_SCALE;
+    const i = ((idx % sc.length) + sc.length) % sc.length;
+    return P.root + (oct == null ? 24 : oct) + sc[i];
+  }
+
+  // Accents d'ambiance ponctuels (uniquement via les voix existantes → auto-libérés par onended).
+  function renderAccent(P, dest, t, a, barAbs) {
+    const kind = a.kind, g = a.gain == null ? 1 : a.gain, pan = a.pan || 0;
+    try {
+      if (kind === "drip") {
+        // goutte d'eau : "plip" sinusoïdal montant + micro trace filtrée
+        const f = mtof(ambNote(P, barAbs, 36));
+        vBlip(dest, t, f * 0.72, f * 1.45, 0.11, { types: ["sine", "triangle"], mix: [1, 0.25], gain: 0.05 * g, attack: 0.003, pan: pan });
+        vNoise(dest, t + 0.004, 0.06, { type: "bandpass", f0: 2600, q: 3.2, gain: 0.02 * g, attack: 0.002, pan: pan });
+      } else if (kind === "wind") {
+        // courant d'air : deux nappes de bruit filtré qui respirent
+        const dur = a.dur || 2.2;
+        vNoise(dest, t, dur, { type: "bandpass", f0: 380, f1: 260, q: 0.8, gain: 0.06 * g, attack: dur * 0.42, freqDur: 0.95, pan: pan || -0.15 });
+        vNoise(dest, t + 0.12, dur * 0.8, { type: "bandpass", f0: 1800, f1: 1100, q: 0.7, gain: 0.018 * g, attack: dur * 0.35, freqDur: 0.8, pan: pan || 0.2 });
+      } else if (kind === "choir") {
+        // chœur lointain : nappe triangulaire large et détendue
+        const chord = [P.root + 12, P.root + 19, P.root + 24, P.root + 28];
+        vPad(dest, t, chord, 2.8, { gain: 0.024 * g, cutoff: 1250, attack: 1.0, release: 1.6, type: "triangle", detune: 14, voices: 2, pan: pan || 0.1 });
+      } else if (kind === "hum") {
+        // bourdon électrique : basse ronflante + nappe carrée étouffée
+        vBass(dest, t, mtof(P.root), 2.4, { gain: 0.085 * g, attack: 0.35, decay: 0.7, sustain: 0.7, release: 0.6, saw: 0.55, cutoff: 190, cutoffPeak: 260, detune: 14 });
+        vPad(dest, t, [P.root + 12, P.root + 18, P.root + 24], 2.4, { gain: 0.013 * g, cutoff: 320, q: 1.8, attack: 0.5, release: 0.8, type: "square", detune: 2 });
+      } else if (kind === "chime") {
+        // carillon lointain dans la gamme de la carte
+        vBell(dest, t, mtof(ambNote(P, barAbs, 24)), { gain: 0.035 * g, dur: 2.2, ratio: 2.76, index: 1.0, hum: 0.22, pan: pan });
+      } else if (kind === "toll") {
+        // glas : cloche grave et longue
+        vBell(dest, t, mtof(P.root + 24), { gain: 0.05 * g, dur: 3.2, ratio: 1.5, index: 2.0, hum: 0.45, pan: pan || 0.08 });
+      } else if (kind === "rattle") {
+        // ossements : trois cliquetis filtrés + petit choc grave
+        vNoise(dest, t, 0.035, { type: "bandpass", f0: 2600, q: 4.0, gain: 0.032 * g, attack: 0.001, pan: pan });
+        vNoise(dest, t + 0.075, 0.03, { type: "bandpass", f0: 2200, q: 4.0, gain: 0.026 * g, attack: 0.001, pan: pan });
+        vNoise(dest, t + 0.14, 0.04, { type: "bandpass", f0: 1900, q: 4.0, gain: 0.022 * g, attack: 0.001, pan: pan });
+        vBlip(dest, t + 0.02, 300, 180, 0.05, { types: ["sine", "triangle"], mix: [1, 0.4], gain: 0.022 * g, attack: 0.002, pan: pan });
+      } else if (kind === "creak") {
+        // grincement : glissando descendant filtré + souffle étroit
+        vBlip(dest, t, 210, 128, 0.52, { types: ["sawtooth", "triangle"], mix: [0.35, 1], gain: 0.03 * g, attack: 0.06, pan: pan });
+        vNoise(dest, t, 0.42, { type: "bandpass", f0: 520, f1: 380, q: 2.5, gain: 0.016 * g, attack: 0.1, pan: pan });
+      } else if (kind === "rustle") {
+        // feuillage : deux froissements aigus
+        vNoise(dest, t, 1.6, { type: "bandpass", f0: 2600, f1: 3300, q: 0.6, gain: 0.042 * g, attack: 0.55, freqDur: 0.7, pan: pan || 0.15 });
+        vNoise(dest, t + 0.35, 1.1, { type: "bandpass", f0: 4200, f1: 3000, q: 0.7, gain: 0.02 * g, attack: 0.4, pan: pan || -0.12 });
+      } else if (kind === "ice") {
+        // éclat de glace : deux cloches cristallines très aiguës
+        const n = ambNote(P, barAbs + 1, 36);
+        vBell(dest, t, mtof(n), { gain: 0.026 * g, dur: 1.6, ratio: 4.0, index: 0.8, pan: pan });
+        vBell(dest, t + 0.07, mtof(n + 7), { gain: 0.018 * g, dur: 1.3, ratio: 4.0, index: 0.7, pan: pan ? -pan : 0.22 });
+      } else if (kind === "bubble") {
+        // bulles d'alchimie : trois petites bulles montantes
+        vBlip(dest, t, 190, 430, 0.13, { types: ["sine"], gain: 0.035 * g, attack: 0.008, pan: pan });
+        vBlip(dest, t + 0.14, 260, 520, 0.1, { types: ["sine"], gain: 0.028 * g, attack: 0.008, pan: pan });
+        vBlip(dest, t + 0.25, 230, 470, 0.12, { types: ["sine"], gain: 0.022 * g, attack: 0.008, pan: pan });
+      }
+    } catch (e) {}
+  }
+
+  // Appelé par chaque fonction de rendu de piste (une fois par pas, mais n'agit qu'aux temps forts).
+  function renderAmbience(tr, t, s, sd, step) {
+    const P = tr.amb;
+    if (!P) return;
+    const barDur = sd * 16;
+    if (s === 0) {
+      // drone tenu sur la mesure : attaque/relâche longs pour un chevauchement doux d'une mesure à l'autre
+      const notes = [];
+      const iv = P.drone && P.drone.length ? P.drone : [0, 7, 12];
+      for (let i = 0; i < iv.length; i++) notes.push(P.root + iv[i]);
+      vPad(tr.input, t, notes, barDur * 0.98, {
+        gain: P.droneGain, cutoff: P.cutoff, q: P.q == null ? 0.5 : P.q,
+        attack: Math.min(1.2, barDur * 0.4), release: 1.8,
+        type: P.wave || "sawtooth", detune: P.detune == null ? 6 : P.detune, voices: P.voices || 1
+      });
+    }
+    const accs = P.accents;
+    if (!accs || !accs.length) return;
+    const barAbs = Math.floor(step / 16);
+    for (let i = 0; i < accs.length; i++) {
+      const a = accs[i];
+      if (!a) continue;
+      const every = a.every || 2;
+      if (s === (a.offset || 0) && barAbs % every === (a.phase || 0)) renderAccent(P, tr.input, t, a, barAbs);
+    }
+  }
 
   /* ---------------- Stingers de fin ---------------- */
   function stingerWin(t) {
@@ -1184,7 +1427,7 @@
     active.clear(); activeList.length = 0;
     zombies.forEach(function (tr) { teardown(tr.nodes); }); zombies.clear();
     if (chargeTone) stopChargeTone(0.04);
-    modeKey = "stopped"; nextHeart = 0;
+    modeKey = "stopped"; ambAppliedKey = "none"; nextHeart = 0;
     stingerLast = { kind: null, at: 0 }; sfxLast = {};
   }
 
@@ -1269,7 +1512,7 @@
   function getState() {
     return {
       unlocked: !!ctx, ctxState: ctx ? ctx.state : "none", muted: muteState, volume: volume,
-      targetGain: targetGain(), mode: modeKey,
+      targetGain: targetGain(), mode: modeKey, map: ambKey, ambience: ambCur ? ambCur.id : null,
       tracks: activeList.map(function (tr) { return tr.key; }), zombies: zombies.size, timers: timers.size,
       layers: { tension: layers.tension, pulse: layers.pulse, perc: layers.perc, diss: layers.diss, heart: layers.heart, heartRate: layers.heartRate },
       finaleRamp: finaleRamp, charging: !!chargeTone, state: Object.assign({}, state)

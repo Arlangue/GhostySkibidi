@@ -12,9 +12,11 @@ function hostSimulate(dt) {
     return;
   }
   timeLeft -= dt;
-  // Portails hantés : déplacement aléatoire toutes les 30 s.
+  // Portails hantés et lampadaires : déplacement aléatoire toutes les 30 s.
   portalRelocateCd -= dt;
   if (portalRelocateCd <= 0) relocatePortals(true);
+  lampRelocateCd -= dt;
+  if (lampRelocateCd <= 0) relocateLamps(true);
   revealedT = Math.max(0, revealedT - dt);
   lightFlashReveal = Math.max(0, lightFlashReveal - dt);
 
@@ -50,7 +52,7 @@ function hostSimulate(dt) {
   if (lit) revealedT = REVEAL_TIME;
 
   // Lampadaires : basculement aléatoire allumé/éteint (~50 % du temps chacun).
-  const mapLamps = (ACTIVE_MAP && Array.isArray(ACTIVE_MAP.lamps)) ? ACTIVE_MAP.lamps : [];
+  const mapLamps = activeLamps;
   if (lampLit.length !== mapLamps.length) {
     lampLit = mapLamps.map(() => Math.random() < 0.5);
     lampTimers = mapLamps.map(() => rand(LAMP_TOGGLE_MIN, LAMP_TOGGLE_MAX));
@@ -455,7 +457,7 @@ function applyRoles(d) {
 
 /* ----- Portails hantés : placement aléatoire + déplacement périodique ----- */
 function pickRandomPortals() {
-  const lamps = (ACTIVE_MAP && Array.isArray(ACTIVE_MAP.lamps)) ? ACTIVE_MAP.lamps : [];
+  const lamps = activeLamps;
   const out = [];
   for (let tries = 0; tries < 240 && out.length < 2; tries++) {
     const spot = findRandomFreeSpot(140, (x, y) => {
@@ -488,6 +490,41 @@ function onPortalsRelocatedEvent(list, announce = true) {
   }
 }
 
+/* ----- Lampadaires : placement aléatoire + déplacement périodique ----- */
+function pickRandomLamps() {
+  const count = (ACTIVE_MAP && Array.isArray(ACTIVE_MAP.lamps)) ? ACTIVE_MAP.lamps.length : 0;
+  const out = [];
+  for (let tries = 0; tries < 240 && out.length < count; tries++) {
+    const spot = findRandomFreeSpot(140, (x, y) => {
+      for (const o of out) if (dist(x, y, o.x, o.y) < 320) return false;
+      for (const p of activePortals) if (dist(x, y, p.x, p.y) < 100) return false;
+      return true;
+    });
+    if (spot) out.push(spot);
+  }
+  return out.length === count ? out : null;
+}
+function relocateLamps(announce = true) {
+  const picked = pickRandomLamps();
+  lampRelocateCd = LAMP_RELOCATE_INTERVAL;
+  if (!picked) return;
+  activeLamps = picked;
+  if (announce) {
+    broadcastToAll({ type: "lamps", lamps: activeLamps.map((p) => ({ x: p.x, y: p.y })) });
+    onLampsRelocatedEvent(activeLamps, true);
+  }
+}
+function onLampsRelocatedEvent(list, announce = true) {
+  if (announce) {
+    showToast("🏮 Les lampadaires se déplacent !");
+    beep(440, 0.12, "sine", 0.08, 700);
+  }
+  if (!Array.isArray(list)) return;
+  for (const p of list) {
+    if (typeof fxRing === "function") fxRing(p.x, p.y, 10, 60, 0.5, "#ffd45e", 4);
+  }
+}
+
 /* ----- Snapshot / apply (réseau) ----- */
 function worldSnapshot() {
   const gp = players[ghostId];
@@ -511,8 +548,10 @@ function worldSnapshot() {
     hp: t.hp == null ? TRACKER_MAX_HP : t.hp, goldT: t.goldT || 0, megaT: t.megaT || 0, slowT: t.slowT || 0,
   }));
   return {
+    // mapId : toujours une carte CONCRÈTE (la sélection « aléatoire » est résolue au lancement).
     phase, mapId: ACTIVE_MAP.id, timeLeft, countdown: startCountdown, lampLit: lampLit.map((v) => !!v), ghost, trackers, ghostName, ghostId, epoch: posEpoch,
     portals: activePortals.map((p) => ({ x: p.x, y: p.y })),
+    lamps: activeLamps.map((p) => ({ x: p.x, y: p.y })),
     golden: goldenBatteries.map((b) => ({ id: b.id, x: b.x, y: b.y })),
     heals: ghostHeals.map((h) => ({ id: h.id, x: h.x, y: h.y })),
     mega: megaItem ? { x: megaItem.x, y: megaItem.y } : null,
@@ -521,11 +560,16 @@ function worldSnapshot() {
 
 function applyWorld(d) {
   // Carte de l'hôte prioritaire : basculer avant d'appliquer positions et spawns.
-  if (d.mapId) applyMapFromHost(d.mapId);
+  // On ne réapplique que si elle change (évite resize/UI à chaque snapshot) et on conserve
+  // la sélection locale (sentinelle « aléatoire » comprise) : le mapId reçu est concret.
+  if (d.mapId && (!ACTIVE_MAP || ACTIVE_MAP.id !== d.mapId)) {
+    applyMapFromHost({ selected: selectedMapId, mapId: d.mapId });
+  }
   phase = d.phase; timeLeft = d.timeLeft;
   startCountdown = Number(d.countdown) > 0 ? Number(d.countdown) : 0;
   if (Array.isArray(d.lampLit)) lampLit = d.lampLit.map((v) => !!v);
   if (Array.isArray(d.portals)) activePortals = d.portals.map((p) => ({ x: p.x, y: p.y }));
+  if (Array.isArray(d.lamps)) activeLamps = d.lamps.map((p) => ({ x: p.x, y: p.y }));
   ghostHealth = d.ghost.health; ghostMaxHealth = d.ghost.maxHealth;
   const prevVisible = ghostVisible;
   ghostVisible = d.ghost.visible;
@@ -583,8 +627,23 @@ function applyWorld(d) {
 
 /* ----- Lancer / relancer la partie ----- */
 function startMatch() {
-  // La carte sélectionnée par l'hôte est appliquée avant de placer les joueurs et les objets.
-  setActiveMap(getSelectedMapId());
+  // La carte est appliquée avant de placer les joueurs et les objets.
+  // Règle : avec la sélection « aléatoire » (MAP_RANDOM_ID), la PREMIÈRE manche joue la carte
+  // déjà prévisualisée dans le salon (aucun re-tirage) ; une REVANCHE (phase « over » avant
+  // mutation) re-tire une autre carte concrète. Une sélection concrète garde toujours sa carte.
+  const sel = getSelectedMapId();
+  const randomSel = sel === MAP_RANDOM_ID;
+  const isRematch = phase === "over";
+  if (randomSel && isRematch) {
+    setActiveMap(sel);
+  } else if (ACTIVE_MAP) {
+    setActiveMap(ACTIVE_MAP.id);
+  } else {
+    setActiveMap(sel);
+  }
+  // setActiveMap(ACTIVE_MAP.id) écraserait la sentinelle « aléatoire » : on la conserve pour
+  // que la revanche suivante puisse re-tirer et que le libellé du salon reste juste.
+  if (randomSel) selectedMapId = MAP_RANDOM_ID;
   if (typeof resize === "function") resize();
 
   // Rôles aléatoires à chaque manche (première partie comme revanche) :
@@ -618,7 +677,7 @@ function startMatch() {
   if (ghostPick) { ghostId = ghostPick.id; ghostName = ghostPick.name; }
   else { ghostId = null; ghostName = ""; }
 
-  // La vie max du Fantôme dépend du nombre de Traqueurs (1→90, 2→140, 3→190, 4→240).
+  // La vie max du Fantôme dépend du nombre de Traqueurs (1→81, 2→131, 3→181, 4→231).
   ghostMaxHealth = computeGhostMaxHealth(trackers.length);
   ghostHealth = ghostMaxHealth;
   timeLeft = MATCH_TIME; revealedT = 0;
@@ -633,7 +692,7 @@ function startMatch() {
   ghostHeals.length = 0; ghostHealNextId = 1;
   ghostHealSpawnCd = rand(GHOST_HEAL_SPAWN_MIN, GHOST_HEAL_SPAWN_MAX);
   megaItem = null; megaRespawnCd = 0;
-  const mapLamps = (ACTIVE_MAP && Array.isArray(ACTIVE_MAP.lamps)) ? ACTIVE_MAP.lamps : [];
+  const mapLamps = activeLamps;
   lampLit = mapLamps.map(() => Math.random() < 0.5);
   lampTimers = mapLamps.map(() => rand(LAMP_TOGGLE_MIN, LAMP_TOGGLE_MAX));
   for (const p of Object.values(players)) { p.vx = 0; p.vy = 0; p.portalCd = 0; }
@@ -649,8 +708,9 @@ function startMatch() {
     const sp = getTrackerSpawn(i, trackers.length);
     t.x = sp.x; t.y = sp.y; t.rx = t.x; t.ry = t.y;
   });
-  // Portails : position aléatoire à chaque début de partie, puis toutes les 30 s.
+  // Portails et lampadaires : position aléatoire à chaque début de partie, puis toutes les 30 s.
   relocatePortals(false);
+  relocateLamps(false);
   spawnGoldenBattery(false);
   spawnGoldenBattery(false);
   spawnGhostHeal(false);

@@ -19,7 +19,9 @@ const audioUi = {
 const mapUi = {
   field: document.getElementById("mapField"),
   select: document.getElementById("mapSelect"),
+  desc: document.getElementById("mapDesc"),
   waitMap: document.getElementById("waitMap"),
+  waitMapDesc: document.getElementById("waitMapDesc"),
   roomField: document.getElementById("waitMapField"),
   roomSelect: document.getElementById("waitMapSelect"),
   overMap: document.getElementById("overMap"),
@@ -769,6 +771,11 @@ function onVolumeInput(sl) {
 function mapDefs() {
   return (typeof MAP_DEFS !== "undefined" && MAP_DEFS) ? MAP_DEFS : null;
 }
+// Valeur sentinelle du choix « carte aléatoire » (constante partagée définie dans config.js).
+// Si la constante manque, on ne renvoie jamais une sentinelle inventée ("" = pas d'option aléatoire).
+function randomMapId() {
+  return (typeof MAP_RANDOM_ID !== "undefined" && MAP_RANDOM_ID) ? String(MAP_RANDOM_ID) : "";
+}
 function currentMapId() {
   try {
     if (typeof getSelectedMapId === "function") {
@@ -786,17 +793,42 @@ function currentMapId() {
   }
   return "";
 }
-function currentMapName() {
+// Définition concrète de la carte affichée (ACTIVE_MAP n'est jamais la sentinelle « random »).
+function activeMapDef() {
   try {
-    if (typeof ACTIVE_MAP !== "undefined" && ACTIVE_MAP && ACTIVE_MAP.name) return ACTIVE_MAP.name;
+    if (typeof ACTIVE_MAP !== "undefined" && ACTIVE_MAP && typeof ACTIVE_MAP === "object") return ACTIVE_MAP;
   } catch (e) {}
   const defs = mapDefs();
-  if (defs) {
-    const id = (mapUi.select && mapUi.select.value) || currentMapId();
-    const m = defs[id];
-    if (m && m.name) return m.name;
-  }
-  return "";
+  const id = currentMapId();
+  if (defs && defs[id]) return defs[id];
+  return null;
+}
+function currentMapName() {
+  const map = activeMapDef();
+  return (map && map.name) ? map.name : "";
+}
+function isRandomMapSelected() {
+  const rid = randomMapId();
+  return !!rid && currentMapId() === rid;
+}
+// Indices courts des modificateurs de la carte (sol glissant, portails, lampadaires…).
+// Toutes les cartes ont 2 portails et 2 lampadaires : on ne signale que les écarts.
+function mapModifierHints(def) {
+  const hints = [];
+  if (!def) return hints;
+  if (def.slippery) hints.push("Sol glissant");
+  const portals = Array.isArray(def.portals) ? def.portals.length : 0;
+  if (portals !== 2) hints.push(portals > 0 ? portals + (portals > 1 ? " portails" : " portail") : "Aucun portail");
+  const lamps = Array.isArray(def.lamps) ? def.lamps.length : 0;
+  if (lamps !== 2) hints.push(lamps > 0 ? "Éclairage vacillant" : "Aucun lampadaire");
+  return hints;
+}
+// Descriptif compact : desc de la carte + modificateurs, séparés par « · » (parties vides ignorées).
+function mapBriefing(def) {
+  const parts = [];
+  if (def && def.desc) parts.push(String(def.desc));
+  mapModifierHints(def).forEach((h) => { if (h) parts.push(h); });
+  return parts.join(" · ");
 }
 function populateMapSelect() {
   const defs = mapDefs();
@@ -804,15 +836,25 @@ function populateMapSelect() {
   const selects = [mapUi.select, mapUi.roomSelect, mapUi.overSelect];
   if (!ids.length) {
     if (mapUi.field) mapUi.field.classList.add("hidden");
+    if (mapUi.desc) mapUi.desc.classList.add("hidden");
     if (mapUi.roomField) mapUi.roomField.classList.add("hidden");
     if (mapUi.overField) mapUi.overField.classList.add("hidden");
     selects.forEach((sel) => { if (sel) sel.innerHTML = ""; });
     return;
   }
+  // Première option : carte aléatoire (choix par défaut de l'hôte), puis chaque carte concrète.
+  const rid = randomMapId();
   const cur = currentMapId();
   selects.forEach((sel) => {
     if (!sel) return;
     sel.innerHTML = "";
+    // Pas de sentinelle connue (MAP_RANDOM_ID absent) : on n'ajoute pas d'option « aléatoire » vide.
+    if (rid) {
+      const rnd = document.createElement("option");
+      rnd.value = rid;
+      rnd.textContent = "🎲 Carte aléatoire";
+      sel.appendChild(rnd);
+    }
     ids.forEach((key) => {
       const m = defs[key] || {};
       const opt = document.createElement("option");
@@ -822,20 +864,43 @@ function populateMapSelect() {
     });
     let found = false;
     for (let i = 0; i < sel.options.length; i++) if (sel.options[i].value === cur) { found = true; break; }
-    if (sel.options.length) sel.value = found ? cur : sel.options[0].value;
+    if (found) sel.value = cur;
+    else if (rid) sel.value = rid;
+    else if (sel.options.length) sel.selectedIndex = 0;
   });
   if (mapUi.field) mapUi.field.classList.remove("hidden");
+  if (mapUi.desc) mapUi.desc.classList.remove("hidden");
   if (mapUi.roomField) mapUi.roomField.classList.toggle("hidden", !(phase === "room" && isHost));
   if (mapUi.overField) mapUi.overField.classList.toggle("hidden", !(phase === "over" && isHost));
 }
 let lastWaitMapName = null;
+let lastOverMapName = null;
+let lastMapDesc = null;
+let lastWaitMapDesc = null;
 function syncMapUI() {
   const name = currentMapName() || "—";
-  if (mapUi.waitMap && name !== lastWaitMapName) {
-    lastWaitMapName = name;
-    mapUi.waitMap.textContent = "Carte : " + name;
+  const random = isRandomMapSelected();
+  // Aperçu résolu : si « aléatoire » est sélectionné, on montre la carte concrète qui sera jouée.
+  const label = random ? ("🎲 Aléatoire → " + name) : name;
+  if (mapUi.waitMap && label !== lastWaitMapName) {
+    lastWaitMapName = label;
+    mapUi.waitMap.textContent = "Carte : " + label;
   }
-  if (mapUi.overMap) mapUi.overMap.textContent = "Carte : " + name;
+  if (mapUi.overMap && label !== lastOverMapName) {
+    lastOverMapName = label;
+    mapUi.overMap.textContent = "Carte : " + label;
+  }
+  const def = activeMapDef();
+  const briefing = mapBriefing(def);
+  if (mapUi.desc && briefing !== lastMapDesc) {
+    lastMapDesc = briefing;
+    mapUi.desc.textContent = briefing;
+    mapUi.desc.title = briefing;
+  }
+  if (mapUi.waitMapDesc && briefing !== lastWaitMapDesc) {
+    lastWaitMapDesc = briefing;
+    mapUi.waitMapDesc.textContent = briefing;
+  }
   const id = currentMapId();
   // Lobby : modifiable hors salon (et toujours par l'hôte) ; salon et fin de partie : hôte uniquement.
   const syncSelect = (sel, editable) => {

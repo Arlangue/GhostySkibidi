@@ -28,10 +28,12 @@ html, body {
 .hidden { display: none !important; }
 
 /* ============ LOBBY ============ */
-#lobby { align-items: center; justify-content: center; padding: 24px; overflow-y: auto; }
+#lobby { align-items: center; padding: 24px; overflow-y: auto; }
 
 .lobby-card {
   width: min(600px, 100%);
+  /* margin auto centre la carte sans jamais rogner le haut quand elle dépasse la hauteur d'écran */
+  margin: auto 0;
   background: var(--panel);
   border: 1px solid var(--border);
   border-radius: 20px;
@@ -568,6 +570,20 @@ input[type="text"]:focus { border-color: var(--accent); box-shadow: 0 0 0 3px rg
 /* --- Sélecteur de carte de l'hôte dans l'overlay de salon --- */
 .overlay-card #waitMapField, .overlay-card #overMapField { justify-content: center; margin: 0 0 14px; }
 .overlay-card #waitMapField select, .overlay-card #overMapField select { flex: 0 1 190px; }
+
+/* --- Bref descriptif de la carte (lobby + salon) : une ligne, hauteur stable même vide --- */
+/* Placé sous la ligne carte + audio via order (l'ordre DOM reste carte, desc, audio). */
+.lobby-options .audio-bar { order: 2; }
+.map-desc {
+  order: 3; flex: 1 0 100%; min-height: 17px; margin: -2px 0 0;
+  font-size: 12px; line-height: 1.4; color: var(--muted); text-align: left;
+  white-space: nowrap; overflow: hidden; text-overflow: ellipsis;
+}
+.overlay-card p.wait-map-desc {
+  min-height: 17px; margin: -6px 0 12px;
+  font-size: 12px; line-height: 1.4; color: var(--muted);
+  white-space: nowrap; overflow: hidden; text-overflow: ellipsis;
+}
 
 /* --- Numéro de version discret en bas à droite --- */
 .version-tag {

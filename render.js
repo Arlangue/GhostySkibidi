@@ -649,7 +649,9 @@ function drawPortals() {
 /* Lampadaires : halo chaud quand allumés, simple lanterne éteinte sinon. */
 function drawLamps() {
   const map = getActiveMapDef();
-  const lamps = (map && Array.isArray(map.lamps)) ? map.lamps : [];
+  const lamps = (typeof activeLamps !== "undefined" && Array.isArray(activeLamps) && activeLamps.length)
+    ? activeLamps
+    : ((map && Array.isArray(map.lamps)) ? map.lamps : []);
   if (!lamps.length) return;
   const t = ghostWob * 0.7;
   ctx.save();
@@ -2210,10 +2212,186 @@ function interpolate(dt) {
   ghostRY = lerp(ghostRY, ghostY, dt, 12);
 }
 
+/* ============================================================
+   Bandeau d'intro de carte — nom + sous-titre au vrai départ
+   Purement visuel (aucun impact simulation/réseau) : dessiné en
+   dernier, dans l'espace CSS de la vue, et totalement inactif
+   une fois terminé (aucun timer, aucun RAF supplémentaire).
+   ============================================================ */
+const introBanner = {
+  phase: null,     // phase vue à l'image précédente
+  armed: false,    // manche en cours dont le bandeau n'a pas encore été joué
+  t: -1,           // temps écoulé depuis le déclenchement ; < 0 = inactif
+  name: "", desc: "", accent: FX_GOLD, glow: "rgba(255,212,94,0.22)",
+};
+const INTRO_BANNER_DUR = 2.5;          // durée totale (s)
+const INTRO_BANNER_DUR_REDUCED = 1.6;  // durée en mode effets réduits
+const INTRO_BANNER_FADE_IN = 0.25;     // fondu d'entrée (s)
+const INTRO_BANNER_FADE_OUT = 0.55;    // fondu de sortie (s)
+
+function introBannerDuration() {
+  return fxReduced() ? INTRO_BANNER_DUR_REDUCED : INTRO_BANNER_DUR;
+}
+
+/* Capture le nom / sous-titre / couleurs de la carte active au moment du départ. */
+function introBannerStart() {
+  const map = (typeof ACTIVE_MAP !== "undefined" && ACTIVE_MAP) ? ACTIVE_MAP : null;
+  const theme = getMapTheme();
+  introBanner.name = (map && typeof map.name === "string") ? map.name : "";
+  introBanner.desc = (map && typeof map.desc === "string") ? map.desc : "";
+  introBanner.accent = theme.wallEdge || FX_GOLD;
+  introBanner.glow = theme.bgGlow || "rgba(255,212,94,0.22)";
+  introBanner.t = (introBanner.name || introBanner.desc) ? 0 : -1;
+}
+
+/* Détection du vrai départ : phase « playing » ET compte à rebours terminé.
+   Le drapeau « armed » garantit un seul déclenchement par manche (rematch inclus,
+   et pas de re-déclenchement si un snapshot retardé renvoie un countdown > 0). */
+function introBannerUpdate(dt) {
+  const ph = (typeof phase === "string") ? phase : "";
+  const playing = ph === "playing";
+  const counting = (typeof startCountdown === "number") && startCountdown > 0;
+  const started = playing && !counting;
+  if (playing && introBanner.phase !== "playing") introBanner.armed = true;
+  if (!playing) introBanner.armed = false;
+  if (started && introBanner.armed) { introBanner.armed = false; introBannerStart(); }
+  if (!playing && introBanner.t >= 0) introBanner.t = -1; // retour menu/salle/fin : coupe net
+  introBanner.phase = ph;
+  if (introBanner.t >= 0) {
+    const d = (typeof dt === "number" && dt > 0) ? Math.min(dt, 0.1) : 0; // dt borné (onglet en arrière-plan)
+    introBanner.t += d;
+    if (introBanner.t >= introBannerDuration()) introBanner.t = -1;
+  }
+}
+
+function drawIntroBanner() {
+  const t = introBanner.t;
+  if (!(t >= 0)) return;                    // inactif : coût nul
+  if (!introBanner.name && !introBanner.desc) return; // rien à annoncer
+  const w = fxViewW || canvas.clientWidth || 0, h = fxViewH || canvas.clientHeight || 0;
+  if (!w || !h) return;
+  const reduced = !!fxReduced();
+  const dur = introBannerDuration();
+  // fondus d'entrée/sortie ; aucun déplacement en mode effets réduits
+  let alpha = 1;
+  if (t < INTRO_BANNER_FADE_IN) alpha = t / INTRO_BANNER_FADE_IN;
+  const outStart = dur - INTRO_BANNER_FADE_OUT;
+  if (t > outStart) alpha = Math.min(alpha, (dur - t) / INTRO_BANNER_FADE_OUT);
+  alpha = clamp(alpha, 0, 1);
+  if (alpha <= 0.004) return;
+
+  const name = introBanner.name || "";
+  const desc = introBanner.desc || "";
+  const cx = w / 2, cy = h * 0.44;
+  const maxW = Math.max(80, w - Math.max(28, w * 0.1));
+  const dpr = fxDpr || 1;
+
+  ctx.save();
+  ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+  ctx.textAlign = "center";
+  ctx.textBaseline = "middle";
+
+  // taille du nom : proportionnelle à la vue, bornée, puis réduite pour tenir en largeur
+  let nameSize = clamp(Math.min(w, h) * 0.12, 16, 96);
+  if (name) {
+    ctx.font = "400 " + nameSize + "px Creepster, Nunito, cursive";
+    const nw = ctx.measureText(name).width;
+    if (nw > maxW) nameSize = Math.max(12, nameSize * (maxW / nw));
+  }
+  let descSize = clamp(nameSize * 0.32, 11, 22);
+  if (desc) {
+    ctx.font = "600 " + descSize + "px Nunito, sans-serif";
+    const dw = ctx.measureText(desc).width;
+    if (dw > maxW) descSize = Math.max(9, descSize * (maxW / dw));
+  }
+
+  const ruleY = cy + nameSize * 0.62;
+  const descY = ruleY + descSize * 1.45;
+  const top = cy - nameSize * 0.8 - 14;
+  const bottom = (desc ? descY : ruleY) + 16;
+  const rise = reduced ? 0 : (1 - clamp(t / dur, 0, 1)) * 10; // léger glissement d'entrée
+  ctx.translate(0, rise);
+  ctx.globalAlpha = alpha;
+
+  // voile sombre doux derrière le texte (lisibilité sur toutes les cartes)
+  const bandV = ctx.createLinearGradient(0, top, 0, bottom);
+  bandV.addColorStop(0, "rgba(8,5,16,0)");
+  bandV.addColorStop(0.5, "rgba(8,5,16,0.3)");
+  bandV.addColorStop(1, "rgba(8,5,16,0)");
+  ctx.fillStyle = bandV;
+  ctx.fillRect(0, top, w, bottom - top);
+  const bandH = ctx.createLinearGradient(cx - maxW / 2 - 40, 0, cx + maxW / 2 + 40, 0);
+  bandH.addColorStop(0, "rgba(8,5,16,0)");
+  bandH.addColorStop(0.5, "rgba(8,5,16,0.3)");
+  bandH.addColorStop(1, "rgba(8,5,16,0)");
+  ctx.fillStyle = bandH;
+  ctx.fillRect(0, top, w, bottom - top);
+
+  // halo à la couleur du thème
+  const gr = Math.max(nameSize * 2.2, 120);
+  const halo = ctx.createRadialGradient(cx, cy, 0, cx, cy, gr);
+  halo.addColorStop(0, themeColorAlpha(introBanner.glow, 0.6));
+  halo.addColorStop(0.55, themeColorAlpha(introBanner.glow, 0.2));
+  halo.addColorStop(1, themeColorAlpha(introBanner.glow, 0));
+  ctx.save();
+  ctx.globalCompositeOperation = "lighter";
+  ctx.fillStyle = halo;
+  ctx.beginPath(); ctx.ellipse(cx, cy, gr, gr * 0.5, 0, 0, Math.PI * 2); ctx.fill();
+  ctx.restore();
+
+  // nom de la carte (police d'affichage existante)
+  if (name) {
+    ctx.font = "400 " + nameSize + "px Creepster, Nunito, cursive";
+    ctx.lineJoin = "round";
+    ctx.lineWidth = Math.max(3, nameSize * 0.09);
+    ctx.strokeStyle = "rgba(8,5,16,0.85)";
+    ctx.strokeText(name, cx, cy);
+    const fill = ctx.createLinearGradient(0, cy - nameSize * 0.55, 0, cy + nameSize * 0.55);
+    fill.addColorStop(0, "#fff8e8");
+    fill.addColorStop(0.55, "#ffe9b0");
+    fill.addColorStop(1, themeColorAlpha(introBanner.accent, 2.5));
+    ctx.shadowColor = themeColorAlpha(introBanner.accent, 1.5);
+    ctx.shadowBlur = reduced ? 0 : nameSize * 0.35;
+    ctx.fillStyle = fill;
+    ctx.fillText(name, cx, cy);
+    ctx.shadowBlur = 0;
+  }
+
+  // filet à la couleur du thème + petit losange central
+  const ruleW = Math.min(maxW, Math.max(nameSize * 3.2, 110));
+  const rl = cx - ruleW / 2, rr = cx + ruleW / 2;
+  const rg = ctx.createLinearGradient(rl, 0, rr, 0);
+  rg.addColorStop(0, themeColorAlpha(introBanner.accent, 0));
+  rg.addColorStop(0.5, themeColorAlpha(introBanner.accent, 2.5));
+  rg.addColorStop(1, themeColorAlpha(introBanner.accent, 0));
+  ctx.strokeStyle = rg;
+  ctx.lineWidth = Math.max(1.2, nameSize * 0.035);
+  ctx.beginPath(); ctx.moveTo(rl, ruleY); ctx.lineTo(rr, ruleY); ctx.stroke();
+  const dm = Math.max(2.2, nameSize * 0.07);
+  ctx.fillStyle = themeColorAlpha(introBanner.accent, 2.5);
+  ctx.beginPath();
+  ctx.moveTo(cx, ruleY - dm); ctx.lineTo(cx + dm, ruleY);
+  ctx.lineTo(cx, ruleY + dm); ctx.lineTo(cx - dm, ruleY);
+  ctx.closePath(); ctx.fill();
+
+  // sous-titre (uniquement si la carte en fournit un)
+  if (desc) {
+    ctx.font = "600 " + descSize + "px Nunito, sans-serif";
+    ctx.lineWidth = Math.max(2.5, descSize * 0.28);
+    ctx.strokeStyle = "rgba(8,5,16,0.8)";
+    ctx.strokeText(desc, cx, descY);
+    ctx.fillStyle = "rgba(255,246,220,0.92)";
+    ctx.fillText(desc, cx, descY);
+  }
+
+  ctx.restore();
+}
+
 function render(dt) {
   ensureView();
   if (isHost) syncHostGhostVisibility();
   fxUpdate(dt);
+  introBannerUpdate(dt);
   ctx.clearRect(0, 0, canvas.width, canvas.height);
   ctx.save();
   ctx.translate(offX + fxState.shakeX, offY + fxState.shakeY);
@@ -2268,6 +2446,7 @@ function render(dt) {
   drawEffects(dt);
   ctx.restore();
   fxDrawScreen();
+  drawIntroBanner(); // bandeau d'intro de carte, toujours au-dessus du reste
 }
 
 /* ---------------- Initialisation FX ---------------- */
