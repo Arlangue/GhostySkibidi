@@ -1,0 +1,53 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1700 960" width="1700" height="960" preserveAspectRatio="none" role="img" aria-label="Serre oubliée">
+  <defs>
+    <linearGradient id="se-bg" x1="0" y1="0" x2="0" y2="1">
+      <stop offset="0" stop-color="#0a221c"/>
+      <stop offset="0.55" stop-color="#123a30"/>
+      <stop offset="1" stop-color="#0a1e1a"/>
+    </linearGradient>
+    <linearGradient id="se-glass" x1="0" y1="0" x2="0" y2="1">
+      <stop offset="0" stop-color="#bfffe8"/>
+      <stop offset="0.5" stop-color="#5fd0b0"/>
+      <stop offset="1" stop-color="#1e6a5a"/>
+    </linearGradient>
+    <radialGradient id="se-glow" cx="0.5" cy="0.5" r="0.5">
+      <stop offset="0" stop-color="#70e0b0" stop-opacity="0.35"/>
+      <stop offset="0.55" stop-color="#3aa080" stop-opacity="0.14"/>
+      <stop offset="1" stop-color="#3aa080" stop-opacity="0"/>
+    </radialGradient>
+    <linearGradient id="se-plant" x1="0" y1="0" x2="0" y2="1">
+      <stop offset="0" stop-color="#2f8a5a"/>
+      <stop offset="1" stop-color="#123a2a"/>
+    </linearGradient>
+  </defs>
+  <rect width="1700" height="960" fill="url(#se-bg)"/>
+  <!-- verrière -->
+  <g opacity="0.9">
+    <path d="M850 60 L1120 250 L1120 760 L580 760 L580 250 Z" fill="url(#se-glass)" opacity="0.22" stroke="#6fd8b8" stroke-width="8"/>
+    <path d="M850 60 V760 M580 250 H1120 M580 420 H1120 M580 590 H1120 M715 155 V760 M985 155 V760" stroke="#3f8a78" stroke-width="5" opacity="0.7"/>
+  </g>
+  <circle cx="850" cy="250" r="300" fill="url(#se-glow)"/>
+  <!-- arceaux de la serre -->
+  <g stroke="#1e5a48" stroke-width="26" fill="none" opacity="0.65">
+    <path d="M0 480 Q425 120 850 300 Q1275 120 1700 480"/>
+    <path d="M0 760 Q425 520 850 660 Q1275 520 1700 760"/>
+    <path d="M220 0 V960 M1480 0 V960"/>
+  </g>
+  <!-- plantes -->
+  <g fill="url(#se-plant)" opacity="0.7">
+    <path d="M80 960 Q60 760 140 620 Q170 780 160 960 Z"/>
+    <path d="M160 960 Q210 780 290 700 Q250 840 230 960 Z"/>
+    <path d="M1500 960 Q1520 740 1440 600 Q1400 770 1420 960 Z"/>
+    <path d="M1410 960 Q1360 800 1290 720 Q1320 850 1340 960 Z"/>
+  </g>
+  <g fill="#2f8a5a" opacity="0.35">
+    <circle cx="260" cy="700" r="90"/><circle cx="420" cy="780" r="70"/>
+    <circle cx="1440" cy="700" r="90"/><circle cx="1280" cy="790" r="66"/>
+  </g>
+  <radialGradient id="se-vig" cx="0.5" cy="0.48" r="0.72">
+    <stop offset="0" stop-color="#000805" stop-opacity="0"/>
+    <stop offset="0.62" stop-color="#000805" stop-opacity="0.14"/>
+    <stop offset="1" stop-color="#000805" stop-opacity="0.72"/>
+  </radialGradient>
+  <rect width="1700" height="960" fill="url(#se-vig)"/>
+</svg>

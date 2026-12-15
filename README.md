@@ -47,20 +47,19 @@ Movement uses physical key codes, so **WASD on QWERTY and ZQSD on AZERTY both wo
 No install, no build, no `package.json`. You only need [Node.js](https://nodejs.org/) for the tiny static file server:
 
 ```powershell
-cd ghost-mansion
 node serve.js            # http://localhost:8123
 node serve.js 9000       # optional custom port
 ```
 
-Any static file server works too (the site is the contents of `ghost-mansion/`). A syntax check of every script is quick:
+Any static file server works too (the site is the repo root). A syntax check of every script is quick:
 
 ```powershell
-node --check ghost-mansion/audio.js
-node --check ghost-mansion/config.js
-node --check ghost-mansion/net.js
-node --check ghost-mansion/sim.js
-node --check ghost-mansion/render.js
-node --check ghost-mansion/input.js
+node --check audio.js
+node --check config.js
+node --check net.js
+node --check sim.js
+node --check render.js
+node --check input.js
 ```
 
 ## Project structure
@@ -70,16 +69,16 @@ node --check ghost-mansion/input.js
 ├── README.md
 ├── AGENTS.md                 # guide for AI agents / contributors
 ├── .github/workflows/pages.yml  # GitHub Pages deployment
-├── ghost-mansion/            # the game (served as web root)
-│   ├── index.html            # UI markup (lobby, HUD, overlays) + script order
-│   ├── style.css             # all layout and styling
-│   ├── audio.js              # procedural WebAudio soundtrack + SFX (window.GMAudio)
-│   ├── config.js             # constants, map/obstacle data, state, DOM refs, helpers
-│   ├── net.js                # PeerJS host/guest connection, messages, room lifecycle
-│   ├── sim.js                # host-authoritative simulation, events, snapshots, role swap
-│   ├── render.js             # Canvas rendering, DPR scaling, interpolation, FX/juice
-│   ├── input.js              # input bindings, local movement, game loop, HUD, overlays
-│   └── serve.js              # zero-dependency static HTTP server for local testing
+├── index.html                # UI markup (lobby, HUD, overlays) + script order
+├── style.css                 # all layout and styling
+├── audio.js                  # procedural WebAudio soundtrack + SFX (window.GMAudio)
+├── config.js                 # constants, map/obstacle data, state, DOM refs, helpers
+├── net.js                    # PeerJS host/guest connection, messages, room lifecycle
+├── sim.js                    # host-authoritative simulation, events, snapshots, role swap
+├── render.js                 # Canvas rendering, DPR scaling, interpolation, FX/juice
+├── input.js                  # input bindings, local movement, game loop, HUD, overlays
+├── serve.js                  # zero-dependency static HTTP server for local testing
+└── assets/                   # SVG backgrounds and pickup icons
 ```
 
 ### Architecture in one minute
@@ -101,4 +100,4 @@ node --check ghost-mansion/input.js
 
 ## Deployment
 
-- **GitHub Pages (automatic):** every push to `main` (or manual `workflow_dispatch`) runs `.github/workflows/pages.yml`, which uploads `ghost-mansion/` as the Pages artifact and deploys it. Live at https://arlangue.github.io/GhostySkibidi/.
+- **GitHub Pages (automatic):** every push to `main` (or manual `workflow_dispatch`) runs `.github/workflows/pages.yml`, which uploads the repo root as the Pages artifact and deploys it. Live at https://arlangue.github.io/GhostySkibidi/.

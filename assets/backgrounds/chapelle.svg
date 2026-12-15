@@ -1,0 +1,54 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1400 1000" width="1400" height="1000" preserveAspectRatio="none" role="img" aria-label="Chapelle abandonnée">
+  <defs>
+    <linearGradient id="ch-bg" x1="0" y1="0" x2="0" y2="1">
+      <stop offset="0" stop-color="#0c1228"/>
+      <stop offset="0.55" stop-color="#1c2448"/>
+      <stop offset="1" stop-color="#0c1024"/>
+    </linearGradient>
+    <linearGradient id="ch-win" x1="0" y1="0" x2="0" y2="1">
+      <stop offset="0" stop-color="#dfe8ff"/>
+      <stop offset="0.4" stop-color="#8fa4ff"/>
+      <stop offset="0.8" stop-color="#5a4ec0"/>
+      <stop offset="1" stop-color="#2a2460"/>
+    </linearGradient>
+    <radialGradient id="ch-glow" cx="0.5" cy="0.5" r="0.5">
+      <stop offset="0" stop-color="#9fb0ff" stop-opacity="0.42"/>
+      <stop offset="0.55" stop-color="#5a70d0" stop-opacity="0.16"/>
+      <stop offset="1" stop-color="#5a70d0" stop-opacity="0"/>
+    </radialGradient>
+  </defs>
+  <rect width="1400" height="1000" fill="url(#ch-bg)"/>
+  <circle cx="700" cy="280" r="340" fill="url(#ch-glow)"/>
+  <!-- rosace -->
+  <g transform="translate(700 300)">
+    <circle r="110" fill="none" stroke="#8f9fff" stroke-width="9"/>
+    <circle r="58" fill="url(#ch-win)" stroke="#c9d2ff" stroke-width="7"/>
+    <path d="M-110 0 H110 M0 -110 V110 M-78 -78 L78 78 M78 -78 L-78 78" stroke="#8f9fff" stroke-width="6" opacity="0.8"/>
+    <circle r="140" fill="none" stroke="#5a68b0" stroke-width="4" opacity="0.6"/>
+  </g>
+  <!-- vitraux gothiques -->
+  <g>
+    <path d="M180 760 V400 Q180 240 280 200 Q380 240 380 400 V760 Z" fill="url(#ch-win)" stroke="#8fa0e8" stroke-width="9" opacity="0.85"/>
+    <path d="M280 200 V760 M180 420 H380 M180 560 H380" stroke="#1c2450" stroke-width="6" opacity="0.8"/>
+    <path d="M1020 760 V400 Q1020 240 1120 200 Q1220 240 1220 400 V760 Z" fill="url(#ch-win)" stroke="#8fa0e8" stroke-width="9" opacity="0.85"/>
+    <path d="M1120 200 V760 M1020 420 H1220 M1020 560 H1220" stroke="#1c2450" stroke-width="6" opacity="0.8"/>
+    <path d="M560 560 V300 Q560 170 700 120 Q840 170 840 300 V560 Z" fill="url(#ch-win)" stroke="#8fa0e8" stroke-width="8" opacity="0.65"/>
+    <path d="M700 120 V560 M560 300 H840 M560 440 H840" stroke="#1c2450" stroke-width="6" opacity="0.75"/>
+  </g>
+  <!-- colonnes et arches -->
+  <g stroke="#2c3868" fill="none" opacity="0.55">
+    <path d="M60 0 V1000 M420 0 V1000 M980 0 V1000 M1340 0 V1000" stroke-width="34"/>
+    <path d="M60 180 Q240 60 420 180 M980 180 Q1160 60 1340 180" stroke-width="22"/>
+  </g>
+  <!-- cierges -->
+  <g fill="#ffd98a" opacity="0.55">
+    <rect x="610" y="790" width="12" height="44"/><circle cx="616" cy="784" r="7"/>
+    <rect x="778" y="790" width="12" height="44"/><circle cx="784" cy="784" r="7"/>
+  </g>
+  <radialGradient id="ch-vig" cx="0.5" cy="0.48" r="0.72">
+    <stop offset="0" stop-color="#00020c" stop-opacity="0"/>
+    <stop offset="0.62" stop-color="#00020c" stop-opacity="0.16"/>
+    <stop offset="1" stop-color="#00020c" stop-opacity="0.74"/>
+  </radialGradient>
+  <rect width="1400" height="1000" fill="url(#ch-vig)"/>
+</svg>

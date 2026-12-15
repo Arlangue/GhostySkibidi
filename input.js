@@ -153,6 +153,59 @@ function moveDir() {
   return { dx, dy };
 }
 
+function isSlipperyMap() {
+  return !!(typeof ACTIVE_MAP !== "undefined" && ACTIVE_MAP && ACTIVE_MAP.slippery);
+}
+/* Déplacement au sol ; sur une carte verglacée (slippery), le joueur glisse par inertie. */
+function movePlayer(p, dx, dy, speed, dt) {
+  const moving = dx || dy;
+  if (!isSlipperyMap()) {
+    p.vx = 0; p.vy = 0;
+    if (moving) {
+      const len = Math.hypot(dx, dy);
+      p.x += dx / len * speed * dt;
+      p.y += dy / len * speed * dt;
+    }
+    return;
+  }
+  const len = Math.hypot(dx, dy);
+  const tvx = moving ? dx / len * speed : 0;
+  const tvy = moving ? dy / len * speed : 0;
+  const k = Math.min(1, dt * (moving ? 7.5 : 1.6));
+  p.vx = (p.vx || 0) + (tvx - (p.vx || 0)) * k;
+  p.vy = (p.vy || 0) + (tvy - (p.vy || 0)) * k;
+  p.x += p.vx * dt;
+  p.y += p.vy * dt;
+}
+/* Portails hantés : entrer dans un portail téléporte vers l'autre (anti-rebond). */
+function checkLocalPortal(p, dt) {
+  if (!p) return;
+  p.portalCd = Math.max(0, (p.portalCd || 0) - dt);
+  const portals = (typeof ACTIVE_MAP !== "undefined" && ACTIVE_MAP && Array.isArray(ACTIVE_MAP.portals)) ? ACTIVE_MAP.portals : [];
+  if (portals.length < 2 || p.portalCd > 0) return;
+  for (let i = 0; i < portals.length; i++) {
+    const a = portals[i];
+    if (dist(p.x, p.y, a.x, a.y) > PORTAL_RADIUS) continue;
+    const b = portals[(i + 1) % portals.length];
+    if (typeof fxRing === "function") {
+      fxRing(a.x, a.y, 10, 58, 0.45, "#b06cff", 4);
+      fxRing(b.x, b.y, 10, 70, 0.55, "#6fe0ff", 4);
+    }
+    if (typeof fxBurst === "function") {
+      fxBurst(a.x, a.y, "#b06cff", 10, 110);
+      fxBurst(b.x, b.y, "#6fe0ff", 14, 140);
+    }
+    p.x = b.x; p.y = b.y; p.rx = b.x; p.ry = b.y;
+    p.vx = 0; p.vy = 0;
+    p.portalCd = PORTAL_COOLDOWN;
+    if (p.id === myId || p.isSelf) {
+      beep(520, 0.12, "sine", 0.08, 940);
+      showToast("🌀 Téléporté par un portail hanté !");
+    }
+    return;
+  }
+}
+
 function updateSelf(dt) {
   const me = players[myId];
   if (!me || phase !== "playing") {
@@ -190,10 +243,13 @@ function updateGhost(gp, dt) {
     gp.y += Math.sin(gp.dashDir) * ds * dt;
   } else {
     const speed = MOVE_SPEED * (gp.charging ? 0.5 : 1) * spdMult;
-    if (moving) { const len = Math.hypot(dx, dy); gp.x += dx / len * speed * dt; gp.y += dy / len * speed * dt; }
+    movePlayer(gp, dx, dy, speed, dt);
   }
   // Le Fantôme traverse les murs intérieurs (mais pas les meubles ni les bords).
+  const gpx = gp.x, gpy = gp.y;
   resolveObstacles(gp, PLAYER_RADIUS, true);
+  if (isSlipperyMap()) { if (Math.abs(gp.x - gpx) > 0.01) gp.vx = 0; if (Math.abs(gp.y - gpy) > 0.01) gp.vy = 0; }
+  checkLocalPortal(gp, dt);
   gp.aim = Math.atan2(mouse.y - gp.y, mouse.x - gp.x);
 
   // Fantôme : clic droit (ou Maj / E / appui long) = dash sur front montant.
@@ -245,12 +301,13 @@ function updateTracker(p, dt) {
     const ss = MOVE_SPEED * SIDESTEP_MULT * spdMult;
     p.x += Math.cos(p.sidestepDir) * ss * dt;
     p.y += Math.sin(p.sidestepDir) * ss * dt;
-  } else if (moving) {
-    const len = Math.hypot(dx, dy);
-    p.x += dx / len * MOVE_SPEED * spdMult * dt;
-    p.y += dy / len * MOVE_SPEED * spdMult * dt;
+  } else {
+    movePlayer(p, dx, dy, MOVE_SPEED * spdMult, dt);
   }
+  const ppx = p.x, ppy = p.y;
   resolveObstacles(p, PLAYER_RADIUS);
+  if (isSlipperyMap()) { if (Math.abs(p.x - ppx) > 0.01) p.vx = 0; if (Math.abs(p.y - ppy) > 0.01) p.vy = 0; }
+  checkLocalPortal(p, dt);
   p.aim = Math.atan2(mouse.y - p.y, mouse.x - p.x);
   p.shining = primaryHeld() && p.battery > 0;
 

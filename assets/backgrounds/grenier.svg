@@ -1,0 +1,60 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1500 900" width="1500" height="900" preserveAspectRatio="none" role="img" aria-label="Grenier poussiéreux">
+  <defs>
+    <linearGradient id="gr-bg" x1="0" y1="0" x2="0" y2="1">
+      <stop offset="0" stop-color="#2a1c10"/>
+      <stop offset="0.55" stop-color="#3e2b18"/>
+      <stop offset="1" stop-color="#22170d"/>
+    </linearGradient>
+    <radialGradient id="gr-moon" cx="0.5" cy="0.45" r="0.55">
+      <stop offset="0" stop-color="#fff0c8"/>
+      <stop offset="0.6" stop-color="#f0cf9a"/>
+      <stop offset="1" stop-color="#c08a45" stop-opacity="0.2"/>
+    </radialGradient>
+    <radialGradient id="gr-glow" cx="0.5" cy="0.5" r="0.5">
+      <stop offset="0" stop-color="#f0b060" stop-opacity="0.45"/>
+      <stop offset="0.55" stop-color="#a06a30" stop-opacity="0.18"/>
+      <stop offset="1" stop-color="#a06a30" stop-opacity="0"/>
+    </radialGradient>
+    <linearGradient id="gr-wood" x1="0" y1="0" x2="0" y2="1">
+      <stop offset="0" stop-color="#4a3420"/>
+      <stop offset="1" stop-color="#2a1c10"/>
+    </linearGradient>
+    <linearGradient id="gr-win" x1="0" y1="0" x2="0" y2="1">
+      <stop offset="0" stop-color="#ffe9b0"/>
+      <stop offset="0.55" stop-color="#e0a850"/>
+      <stop offset="1" stop-color="#7a4a20"/>
+    </linearGradient>
+  </defs>
+  <rect width="1500" height="900" fill="url(#gr-bg)"/>
+  <!-- lucarne ronde -->
+  <circle cx="750" cy="150" r="270" fill="url(#gr-glow)"/>
+  <circle cx="750" cy="150" r="86" fill="url(#gr-moon)" stroke="#6a4a28" stroke-width="10"/>
+  <path d="M750 64 V236 M664 150 H836" stroke="#4a3220" stroke-width="8"/>
+  <!-- poutres de charpente -->
+  <g stroke="url(#gr-wood)" fill="none" stroke-linecap="round">
+    <path d="M0 420 L750 70 L1500 420" stroke-width="40"/>
+    <path d="M0 600 L750 330 L1500 600" stroke-width="28" opacity="0.8"/>
+    <path d="M310 0 V900 M1180 0 V900" stroke-width="34" opacity="0.55"/>
+    <path d="M750 70 V900" stroke-width="26" opacity="0.45"/>
+  </g>
+  <!-- fenêtres à losange -->
+  <g opacity="0.85">
+    <path d="M400 300 L470 220 L540 300 L470 380 Z" fill="url(#gr-win)" stroke="#5a3e22" stroke-width="8"/>
+    <path d="M960 300 L1030 220 L1100 300 L1030 380 Z" fill="url(#gr-win)" stroke="#5a3e22" stroke-width="8"/>
+  </g>
+  <!-- caisses et toiles d'araignée -->
+  <g fill="#2a1c10" opacity="0.7">
+    <rect x="90" y="640" width="180" height="130" rx="8"/>
+    <rect x="1240" y="670" width="190" height="110" rx="8"/>
+  </g>
+  <g stroke="#c9b48f" stroke-width="2" opacity="0.25" fill="none">
+    <path d="M40 40 Q160 100 280 40 M1300 60 Q1400 110 1480 50"/>
+    <path d="M60 860 Q180 810 300 860 M1220 840 Q1360 800 1460 850"/>
+  </g>
+  <radialGradient id="gr-vig" cx="0.5" cy="0.48" r="0.72">
+    <stop offset="0" stop-color="#060401" stop-opacity="0"/>
+    <stop offset="0.62" stop-color="#060401" stop-opacity="0.14"/>
+    <stop offset="1" stop-color="#060401" stop-opacity="0.72"/>
+  </radialGradient>
+  <rect width="1500" height="900" fill="url(#gr-vig)"/>
+</svg>

@@ -15,15 +15,15 @@ Guide for AI agents and developers working in this repository.
 ```
 .
 ├── .gitignore              # node_modules, logs, temp, env, IDE junk
-├── ghost-mansion/          # the actual game (served as web root)
-│   ├── index.html          # UI markup (lobby, HUD, overlays) + script load order
-│   ├── style.css           # all layout/styling (lobby, HUD, overlays, meters)
-│   ├── config.js           # constants, shared global state, DOM refs, helpers, audio
-│   ├── net.js              # PeerJS host/guest connection, message handlers, room lifecycle
-│   ├── sim.js              # host-authoritative simulation, events, snapshots, match start/end
-│   ├── render.js           # canvas drawing, resize/DPR scaling, interpolation, effects
-│   ├── input.js            # input bindings, local player movement, game loop, HUD, overlays, init()
-│   └── serve.js            # tiny static HTTP server for local testing (Node core only)
+├── index.html              # UI markup (lobby, HUD, overlays) + script load order
+├── style.css               # all layout/styling (lobby, HUD, overlays, meters)
+├── config.js               # constants, shared global state, DOM refs, helpers, audio
+├── net.js                  # PeerJS host/guest connection, message handlers, room lifecycle
+├── sim.js                  # host-authoritative simulation, events, snapshots, match start/end
+├── render.js               # canvas drawing, resize/DPR scaling, interpolation, effects
+├── input.js                # input bindings, local player movement, game loop, HUD, overlays, init()
+├── serve.js                # tiny static HTTP server for local testing (Node core only)
+├── assets/                 # SVG backgrounds and pickup icons
 └── AGENTS.md
 ```
 
@@ -44,7 +44,6 @@ Guide for AI agents and developers working in this repository.
 ## Running locally
 
 ```powershell
-cd ghost-mansion
 node serve.js            # http://localhost:8123
 node serve.js 9000       # optional custom port
 ```
@@ -52,7 +51,7 @@ node serve.js 9000       # optional custom port
 - Open the URL in a browser; use one tab/window to create a room (host = ghost), others to join with the code. Online play needs internet access (unpkg PeerJS + public PeerJS broker).
 - **Syntax check** every JS file touched:
   ```powershell
-  node --check ghost-mansion/config.js   # repeat per file
+  node --check config.js   # repeat per file
   ```
 - **Manual/automated browser verification:** there is no test suite yet. If available, drive a Chromium browser (Brave) headlessly via CDP, or test manually with two browser windows. Playwright/Puppeteer are not installed by default; do not add dependencies unless asked.
 - Stop any server/browser process you start; do not leave background processes running.

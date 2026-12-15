@@ -1,0 +1,60 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1600 900" width="1600" height="900" preserveAspectRatio="none" role="img" aria-label="Laboratoire alchimique">
+  <defs>
+    <linearGradient id="la-bg" x1="0" y1="0" x2="0" y2="1">
+      <stop offset="0" stop-color="#081a12"/>
+      <stop offset="0.55" stop-color="#132e20"/>
+      <stop offset="1" stop-color="#0a1a12"/>
+    </linearGradient>
+    <radialGradient id="la-glow" cx="0.5" cy="0.5" r="0.5">
+      <stop offset="0" stop-color="#70e89a" stop-opacity="0.35"/>
+      <stop offset="0.55" stop-color="#3a9a5a" stop-opacity="0.14"/>
+      <stop offset="1" stop-color="#3a9a5a" stop-opacity="0"/>
+    </radialGradient>
+    <linearGradient id="la-flask" x1="0" y1="0" x2="0" y2="1">
+      <stop offset="0" stop-color="#b8ffd0" stop-opacity="0.8"/>
+      <stop offset="0.55" stop-color="#4fd07a" stop-opacity="0.75"/>
+      <stop offset="1" stop-color="#1e6a3a" stop-opacity="0.85"/>
+    </linearGradient>
+    <linearGradient id="la-wood" x1="0" y1="0" x2="0" y2="1">
+      <stop offset="0" stop-color="#2a3a2e"/>
+      <stop offset="1" stop-color="#141f18"/>
+    </linearGradient>
+  </defs>
+  <rect width="1600" height="900" fill="url(#la-bg)"/>
+  <circle cx="800" cy="420" r="430" fill="url(#la-glow)"/>
+  <!-- étagères et bocaux -->
+  <g stroke="url(#la-wood)" fill="none">
+    <path d="M0 250 H1600 M0 470 H1600 M0 690 H1600" stroke-width="26" opacity="0.65"/>
+  </g>
+  <g fill="url(#la-flask)" stroke="#a8f0c0" stroke-width="3" opacity="0.55">
+    <path d="M150 250 V190 H190 V250 A38 38 0 1 1 150 250 Z"/>
+    <path d="M260 250 V170 H300 V250 A38 38 0 1 1 260 250 Z"/>
+    <path d="M1280 250 V190 H1320 V250 A38 38 0 1 1 1280 250 Z"/>
+    <path d="M1390 250 V170 H1430 V250 A38 38 0 1 1 1390 250 Z"/>
+    <path d="M420 470 V390 H460 V470 A38 38 0 1 1 420 470 Z"/>
+    <path d="M1120 470 V410 H1160 V470 A38 38 0 1 1 1120 470 Z"/>
+  </g>
+  <!-- alambics -->
+  <g stroke="#8fd0a8" stroke-width="5" fill="none" opacity="0.45">
+    <circle cx="620" cy="700" r="70"/><path d="M620 630 V560 H700"/>
+    <circle cx="980" cy="720" r="56"/><path d="M980 664 V600 H900"/>
+    <path d="M620 770 V890 M980 776 V890 M700 560 V520 M900 600 V560"/>
+  </g>
+  <g fill="#b8ffd0" opacity="0.35">
+    <circle cx="620" cy="700" r="38"/><circle cx="980" cy="720" r="30"/>
+  </g>
+  <!-- tuyaux -->
+  <g stroke="#3a5a44" stroke-width="16" fill="none" opacity="0.5">
+    <path d="M80 0 V900 M1520 0 V900 M80 140 H280 M1320 780 H1520"/>
+  </g>
+  <!-- table de travail -->
+  <g fill="#1a2a20" opacity="0.65">
+    <rect x="560" y="800" width="480" height="70" rx="10"/>
+  </g>
+  <radialGradient id="la-vig" cx="0.5" cy="0.48" r="0.72">
+    <stop offset="0" stop-color="#000804" stop-opacity="0"/>
+    <stop offset="0.62" stop-color="#000804" stop-opacity="0.14"/>
+    <stop offset="1" stop-color="#000804" stop-opacity="0.72"/>
+  </radialGradient>
+  <rect width="1600" height="900" fill="url(#la-vig)"/>
+</svg>

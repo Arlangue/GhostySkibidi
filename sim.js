@@ -46,6 +46,25 @@ function hostSimulate(dt) {
   }
   if (lit) revealedT = REVEAL_TIME;
 
+  // Lampadaires : basculement aléatoire allumé/éteint (~50 % du temps chacun).
+  const mapLamps = (ACTIVE_MAP && Array.isArray(ACTIVE_MAP.lamps)) ? ACTIVE_MAP.lamps : [];
+  if (lampLit.length !== mapLamps.length) {
+    lampLit = mapLamps.map(() => Math.random() < 0.5);
+    lampTimers = mapLamps.map(() => rand(LAMP_TOGGLE_MIN, LAMP_TOGGLE_MAX));
+  }
+  for (let i = 0; i < mapLamps.length; i++) {
+    lampTimers[i] = (lampTimers[i] == null ? rand(LAMP_TOGGLE_MIN, LAMP_TOGGLE_MAX) : lampTimers[i]) - dt;
+    if (lampTimers[i] <= 0) {
+      lampLit[i] = !lampLit[i];
+      lampTimers[i] = rand(LAMP_TOGGLE_MIN, LAMP_TOGGLE_MAX);
+    }
+    if (!lampLit[i]) continue;
+    const lp = mapLamps[i];
+    if (dist(gp.x, gp.y, lp.x, lp.y) <= LAMP_RADIUS && hasLineOfSight(lp.x, lp.y, gp.x, gp.y)) {
+      revealedT = Math.max(revealedT, LAMP_REVEAL_TIME);
+    }
+  }
+
   // Batterie des lampes : la batterie dorée reste pleine ; Mega Cooking empêche le drain
   for (const t of trackers) {
     if ((t.goldT || 0) > 0) { t.battery = BATTERY_MAX; continue; }
@@ -454,7 +473,7 @@ function worldSnapshot() {
     hp: t.hp == null ? TRACKER_MAX_HP : t.hp, goldT: t.goldT || 0, megaT: t.megaT || 0, slowT: t.slowT || 0,
   }));
   return {
-    phase, mapId: ACTIVE_MAP.id, timeLeft, countdown: startCountdown, ghost, trackers, ghostName, ghostId, epoch: posEpoch,
+    phase, mapId: ACTIVE_MAP.id, timeLeft, countdown: startCountdown, lampLit: lampLit.map((v) => !!v), ghost, trackers, ghostName, ghostId, epoch: posEpoch,
     golden: goldenBatteries.map((b) => ({ id: b.id, x: b.x, y: b.y })),
     heals: ghostHeals.map((h) => ({ id: h.id, x: h.x, y: h.y })),
     mega: megaItem ? { x: megaItem.x, y: megaItem.y } : null,
@@ -466,6 +485,7 @@ function applyWorld(d) {
   if (d.mapId) applyMapFromHost(d.mapId);
   phase = d.phase; timeLeft = d.timeLeft;
   startCountdown = Number(d.countdown) > 0 ? Number(d.countdown) : 0;
+  if (Array.isArray(d.lampLit)) lampLit = d.lampLit.map((v) => !!v);
   ghostHealth = d.ghost.health; ghostMaxHealth = d.ghost.maxHealth;
   const prevVisible = ghostVisible;
   ghostVisible = d.ghost.visible;
@@ -487,7 +507,10 @@ function applyWorld(d) {
       ex.reviveProgress = ts.reviveProgress; ex.ghostDist = ts.ghostDist;
       ex.hp = ts.hp == null ? TRACKER_MAX_HP : ts.hp;
       ex.goldT = ts.goldT || 0; ex.megaT = ts.megaT || 0; ex.slowT = ts.slowT || 0;
-      if (ts.id !== myId) { ex.x = ts.x; ex.y = ts.y; ex.aim = ts.aim; ex.shining = ts.shining; }
+      if (ts.id !== myId) {
+        if (dist(ex.x, ex.y, ts.x, ts.y) > 240) { ex.rx = ts.x; ex.ry = ts.y; }
+        ex.x = ts.x; ex.y = ts.y; ex.aim = ts.aim; ex.shining = ts.shining;
+      }
       else if (epochChanged) { ex.x = ts.x; ex.y = ts.y; ex.rx = ts.x; ex.ry = ts.y; ex.aim = ts.aim; ex.shining = ts.shining; }
       next[ts.id] = ex;
     } else {
@@ -570,6 +593,10 @@ function startMatch() {
   ghostHeals.length = 0; ghostHealNextId = 1;
   ghostHealSpawnCd = rand(GHOST_HEAL_SPAWN_MIN, GHOST_HEAL_SPAWN_MAX);
   megaItem = null; megaRespawnCd = 0;
+  const mapLamps = (ACTIVE_MAP && Array.isArray(ACTIVE_MAP.lamps)) ? ACTIVE_MAP.lamps : [];
+  lampLit = mapLamps.map(() => Math.random() < 0.5);
+  lampTimers = mapLamps.map(() => rand(LAMP_TOGGLE_MIN, LAMP_TOGGLE_MAX));
+  for (const p of Object.values(players)) { p.vx = 0; p.vy = 0; p.portalCd = 0; }
   posEpoch++;
 
   // Placement APRÈS l'attribution des rôles.
