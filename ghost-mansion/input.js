@@ -20,6 +20,8 @@ const mapUi = {
   field: document.getElementById("mapField"),
   select: document.getElementById("mapSelect"),
   waitMap: document.getElementById("waitMap"),
+  roomField: document.getElementById("waitMapField"),
+  roomSelect: document.getElementById("waitMapSelect"),
 };
 
 // Vrai si l'événement clavier provient d'un champ éditable ou d'un contrôle de formulaire
@@ -29,28 +31,108 @@ function isEditableTarget(target) {
   return !!(target && typeof target.closest === "function" && target.closest("input, textarea, select, [contenteditable]"));
 }
 
+/* Actions unifiées (mêmes entrées pour les deux rôles) :
+   - principale : Espace / clic gauche maintenu / appui tactile
+   - secondaire : Maj / E (alias) / clic droit maintenu / appui long ou 2e doigt */
+function primaryHeld() {
+  return mouse.down || pressed.has("Space");
+}
+function secondaryHeld() {
+  return mouse.rightDown || pressed.has("ShiftLeft") || pressed.has("ShiftRight") || pressed.has("KeyE");
+}
+function consumePrimaryPress() {
+  const v = primaryPressed; primaryPressed = false; return v;
+}
+function consumeSecondaryPress() {
+  const v = secondaryPressed; secondaryPressed = false; return v;
+}
+
+let touchLongTimer = null;
+let touchLongActive = false;
+let touchFingerCount = 0;
+function clearTouchState() {
+  if (touchLongTimer) { clearTimeout(touchLongTimer); touchLongTimer = null; }
+  touchLongActive = false;
+  touchFingerCount = 0;
+}
+function resetInputState() {
+  pressed.clear();
+  mouse.down = false;
+  mouse.rightDown = false;
+  primaryPressed = false;
+  secondaryPressed = false;
+  clearTouchState();
+}
+
 function bindInput() {
   window.addEventListener("keydown", (e) => {
     if (isEditableTarget(e.target)) return;
+    const isPrimary = e.code === "Space";
+    const isSecondary = e.code === "ShiftLeft" || e.code === "ShiftRight" || e.code === "KeyE";
+    if (isPrimary) e.preventDefault();
+    const alreadyHeld = pressed.has(e.code);
     pressed.add(e.code);
-    const me = players[myId];
-    if (e.code === "Space") { e.preventDefault(); if (me && me.role === "ghost") wantDash = true; }
-    if (e.code === "ShiftLeft" || e.code === "ShiftRight") wantSidestep = true;
+    // Les fronts ne se déclenchent qu'une fois par appui (auto-repeat ignoré).
+    if (e.repeat || alreadyHeld) return;
+    if (isPrimary) primaryPressed = true;
+    if (isSecondary) secondaryPressed = true;
   });
   window.addEventListener("keyup", (e) => { pressed.delete(e.code); });
-  window.addEventListener("blur", () => { pressed.clear(); mouse.down = false; mouse.rightDown = false; });
+  window.addEventListener("blur", resetInputState);
 
   canvas.addEventListener("mousemove", (e) => {
     const r = canvas.getBoundingClientRect();
     mouse.x = (e.clientX - r.left - offX) / scale;
     mouse.y = (e.clientY - r.top - offY) / scale;
   });
-  canvas.addEventListener("mousedown", (e) => { if (e.button === 0) mouse.down = true; if (e.button === 2) mouse.rightDown = true; });
+  canvas.addEventListener("mousedown", (e) => {
+    if (e.button === 0) { mouse.down = true; primaryPressed = true; }
+    if (e.button === 2) { mouse.rightDown = true; secondaryPressed = true; }
+  });
   window.addEventListener("mouseup", (e) => { if (e.button === 0) mouse.down = false; if (e.button === 2) mouse.rightDown = false; });
   canvas.addEventListener("contextmenu", (e) => e.preventDefault());
-  canvas.addEventListener("touchstart", (e) => { mouse.down = true; handleTouch(e); e.preventDefault(); }, { passive: false });
-  canvas.addEventListener("touchmove", (e) => { handleTouch(e); e.preventDefault(); }, { passive: false });
-  canvas.addEventListener("touchend", () => { mouse.down = false; });
+
+  canvas.addEventListener("touchstart", (e) => {
+    handleTouch(e);
+    touchFingerCount = e.touches.length;
+    if (!mouse.down) { mouse.down = true; primaryPressed = true; }
+    if (touchFingerCount >= 2) {
+      if (touchLongTimer) { clearTimeout(touchLongTimer); touchLongTimer = null; }
+      if (!mouse.rightDown) { mouse.rightDown = true; secondaryPressed = true; }
+    } else if (!mouse.rightDown) {
+      if (touchLongTimer) clearTimeout(touchLongTimer);
+      touchLongTimer = setTimeout(() => {
+        touchLongTimer = null;
+        touchLongActive = true;
+        mouse.rightDown = true;
+        secondaryPressed = true;
+      }, TOUCH_LONG_PRESS_MS);
+    }
+    e.preventDefault();
+  }, { passive: false });
+  canvas.addEventListener("touchmove", (e) => {
+    touchFingerCount = e.touches.length;
+    if (touchFingerCount >= 2 && !mouse.rightDown) { mouse.rightDown = true; secondaryPressed = true; }
+    handleTouch(e);
+    e.preventDefault();
+  }, { passive: false });
+  const endTouch = (e) => {
+    touchFingerCount = e && e.touches ? e.touches.length : 0;
+    if (touchFingerCount === 0) {
+      mouse.down = false;
+      mouse.rightDown = false;
+      clearTouchState();
+    } else {
+      // Il reste un doigt : action principale conservée, action secondaire relâchée
+      // si elle venait du 2e doigt (ou du timer d'appui long).
+      if (touchFingerCount < 2 && !touchLongActive) {
+        mouse.rightDown = false;
+        if (touchLongTimer) { clearTimeout(touchLongTimer); touchLongTimer = null; }
+      }
+    }
+  };
+  canvas.addEventListener("touchend", endTouch);
+  canvas.addEventListener("touchcancel", endTouch);
 }
 function handleTouch(e) {
   const t = e.touches[0]; if (!t) return;
@@ -70,7 +152,12 @@ function moveDir() {
 
 function updateSelf(dt) {
   const me = players[myId];
-  if (!me || phase !== "playing") return;
+  if (!me || phase !== "playing") {
+    // Hors partie : on purge les fronts pour qu'ils ne fuient pas au lancement suivant.
+    primaryPressed = false;
+    secondaryPressed = false;
+    return;
+  }
   if (me.role === "ghost") updateGhost(me, dt);
   else updateTracker(me, dt);
 }
@@ -97,9 +184,13 @@ function updateGhost(gp, dt) {
   resolveObstacles(gp, PLAYER_RADIUS);
   gp.aim = Math.atan2(mouse.y - gp.y, mouse.x - gp.x);
 
-  // Dash (Space) — le fantôme devient visible pendant le dash
+  // Action principale (Espace / clic gauche / appui) : dash sur front montant.
+  // Le fantôme devient visible pendant le dash.
+  const wantDash = consumePrimaryPress();
+  // Action secondaire (Maj / E / clic droit / appui long) : maintenue pour charger la vortex,
+  // le front n'a pas d'effet propre côté fantôme → consommé pour éviter toute fuite.
+  consumeSecondaryPress();
   if (wantDash) {
-    wantDash = false;
     if (gp.dashCd <= 0 && gp.dashT <= 0) {
       gp.dashT = DASH_TIME; gp.dashCd = DASH_CD;
       gp.dashDir = moving ? Math.atan2(dy, dx) : gp.aim;
@@ -107,8 +198,8 @@ function updateGhost(gp, dt) {
     }
   }
 
-  // Vortex : maintenir E / clic droit pour charger, tirer quand plein ou au relâchement
-  const attackHeld = mouse.rightDown || pressed.has("KeyE");
+  // Vortex : maintenir l'action secondaire pour charger, tirer quand plein ou au relâchement
+  const attackHeld = secondaryHeld();
   if (attackHeld && gp.vortexCd <= 0) {
     gp.charging = true;
     gp.charge += dt / VORTEX_CHARGE * (hasMega ? 2 : 1);
@@ -125,6 +216,10 @@ function updateGhost(gp, dt) {
 }
 
 function updateTracker(p, dt) {
+  // L'action principale du traqueur est maintenue (lampe) : on consomme quand même le front
+  // pour qu'il ne déclenche pas un dash après un échange de rôle.
+  consumePrimaryPress();
+  const wantSidestep = consumeSecondaryPress();
   p.sidestepCd = Math.max(0, p.sidestepCd - dt);
   if (p.sidestepT > 0) p.sidestepT -= dt;
   if (p.fainted) { p.shining = false; return; }
@@ -144,11 +239,10 @@ function updateTracker(p, dt) {
   }
   resolveObstacles(p, PLAYER_RADIUS);
   p.aim = Math.atan2(mouse.y - p.y, mouse.x - p.x);
-  p.shining = (mouse.down || pressed.has("Space")) && p.battery > 0;
+  p.shining = primaryHeld() && p.battery > 0;
 
-  // Esquive (Maj)
+  // Esquive : front de l'action secondaire (Maj / E / clic droit / appui long)
   if (wantSidestep) {
-    wantSidestep = false;
     if (p.sidestepCd <= 0 && p.sidestepT <= 0) {
       p.sidestepT = SIDESTEP_TIME; p.sidestepCd = SIDESTEP_CD;
       p.sidestepDir = moving ? Math.atan2(dy, dx) : p.aim;
@@ -167,7 +261,7 @@ function sendInput() {
       charging: !!p.charging, charge: p.charge || 0, megaT: p.megaT || 0,
     });
   } else {
-    conn.send({ type: "input", x: p.x, y: p.y, aim: p.aim, shine: (mouse.down || pressed.has("Space")) });
+    conn.send({ type: "input", x: p.x, y: p.y, aim: p.aim, shine: primaryHeld() });
   }
 }
 
@@ -460,24 +554,26 @@ function renderGameOver() {
 }
 
 function renderControlsHint(me) {
-  let html;
-  if (me.role === "ghost") {
-    html =
-      "<div><kbd>ZQSD</kbd>/<kbd>WASD</kbd> ou flèches : bouger</div>" +
-      "<div><kbd>Espace</kbd> : dash (brièvement visible)</div>" +
-      "<div><kbd>E</kbd> ou clic droit : charger la vortex — tire quand plein ou au relâchement</div>" +
-      "<div>🔄 « Changer de rôle » : échanger avec un Traqueur</div>" +
-      "<div>Ramasse le 🍗 Mega Cooking (vitesse + talents boostés)</div>";
-  } else {
-    html =
-      "<div><kbd>ZQSD</kbd>/<kbd>WASD</kbd> ou flèches : bouger</div>" +
-      "<div>Souris : viser la lampe</div>" +
-      "<div>clic gauche / <kbd>Espace</kbd> : éclairer (blesse le fantôme)</div>" +
-      "<div><kbd>Maj</kbd> : esquive</div>" +
-      "<div>Éclairer un coéquipier assommé : le réveiller</div>" +
-      "<div>🔄 « Changer de rôle » : échanger avec le Fantôme</div>" +
+  // Gabarit commun aux deux rôles : mêmes touches/gestes, seul le libellé de l'action change.
+  const isGhost = me.role === "ghost";
+  const primaryLabel = isGhost
+    ? "dash (brièvement visible)"
+    : "éclairer la lampe (blesse le fantôme)";
+  const secondaryLabel = isGhost
+    ? "vortex — maintenir pour charger, tire quand plein ou au relâchement"
+    : "esquive";
+  const swapLabel = isGhost ? "échanger avec un Traqueur" : "échanger avec le Fantôme";
+  const extra = isGhost
+    ? "<div>Ramasse le 🍗 Mega Cooking (vitesse + talents boostés)</div>"
+    : "<div>Éclairer un coéquipier assommé : le réveiller</div>" +
       "<div>Ramasse les ✨ batteries dorées et le 🍗 Mega Cooking !</div>";
-  }
+  const html =
+    "<div><kbd>ZQSD</kbd>/<kbd>WASD</kbd> ou flèches : bouger</div>" +
+    "<div>Souris (ou doigt) : viser</div>" +
+    "<div><kbd>Espace</kbd> / clic gauche / appui : " + primaryLabel + "</div>" +
+    "<div><kbd>Maj</kbd> / clic droit / <kbd>E</kbd> / appui long : " + secondaryLabel + "</div>" +
+    extra +
+    "<div>🔄 « Changer de rôle » : " + swapLabel + "</div>";
   if (html !== lastControls) { lastControls = html; controlsBody.innerHTML = html; }
 }
 
@@ -592,24 +688,32 @@ function currentMapName() {
   return "";
 }
 function populateMapSelect() {
-  const sel = mapUi.select;
-  if (!sel) return;
   const defs = mapDefs();
   const ids = defs ? Object.keys(defs) : [];
-  if (!ids.length) { if (mapUi.field) mapUi.field.classList.add("hidden"); return; }
-  sel.innerHTML = "";
-  ids.forEach((key) => {
-    const m = defs[key] || {};
-    const opt = document.createElement("option");
-    opt.value = (m.id != null ? m.id : key);
-    opt.textContent = m.name || opt.value;
-    sel.appendChild(opt);
-  });
+  const selects = [mapUi.select, mapUi.roomSelect];
+  if (!ids.length) {
+    if (mapUi.field) mapUi.field.classList.add("hidden");
+    if (mapUi.roomField) mapUi.roomField.classList.add("hidden");
+    selects.forEach((sel) => { if (sel) sel.innerHTML = ""; });
+    return;
+  }
   const cur = currentMapId();
-  let found = false;
-  for (let i = 0; i < sel.options.length; i++) if (sel.options[i].value === cur) { found = true; break; }
-  sel.value = found ? cur : sel.options[0].value;
+  selects.forEach((sel) => {
+    if (!sel) return;
+    sel.innerHTML = "";
+    ids.forEach((key) => {
+      const m = defs[key] || {};
+      const opt = document.createElement("option");
+      opt.value = (m.id != null ? m.id : key);
+      opt.textContent = m.name || opt.value;
+      sel.appendChild(opt);
+    });
+    let found = false;
+    for (let i = 0; i < sel.options.length; i++) if (sel.options[i].value === cur) { found = true; break; }
+    if (sel.options.length) sel.value = found ? cur : sel.options[0].value;
+  });
   if (mapUi.field) mapUi.field.classList.remove("hidden");
+  if (mapUi.roomField) mapUi.roomField.classList.toggle("hidden", !(phase === "room" && isHost));
 }
 let lastWaitMapName = null;
 function syncMapUI() {
@@ -618,28 +722,49 @@ function syncMapUI() {
     lastWaitMapName = name;
     mapUi.waitMap.textContent = "Carte : " + name;
   }
-  const sel = mapUi.select;
-  if (sel && sel.options.length) {
-    const id = currentMapId();
-    if (id && sel.value !== id) {
-      for (let i = 0; i < sel.options.length; i++) {
-        if (sel.options[i].value === id) { sel.value = id; break; }
-      }
+  const id = currentMapId();
+  // Lobby : modifiable hors salon (et toujours par l'hôte) ; salon : hôte uniquement.
+  const syncSelect = (sel, editable) => {
+    if (!sel) return;
+    sel.disabled = !editable;
+    if (!id || !sel.options || !sel.options.length) return;
+    if (sel.value === id) return;
+    for (let i = 0; i < sel.options.length; i++) {
+      if (sel.options[i].value === id) { sel.value = id; break; }
     }
+  };
+  syncSelect(mapUi.select, phase !== "room" || isHost);
+  syncSelect(mapUi.roomSelect, phase === "room" && isHost);
+  if (mapUi.roomField) {
+    mapUi.roomField.classList.toggle("hidden", !(phase === "room" && isHost));
   }
 }
-function onMapSelectChange() {
-  const sel = mapUi.select;
+function onMapSelectChange(ev) {
+  let sel = mapUi.select;
+  if (ev) {
+    if (ev.currentTarget && ev.currentTarget.tagName === "SELECT") sel = ev.currentTarget;
+    else if (ev.target && ev.target.tagName === "SELECT") sel = ev.target;
+  }
+  if (!sel) sel = mapUi.select || mapUi.roomSelect;
   if (!sel) return;
   const id = sel.value;
   if (!id) return;
+  if (phase === "room" && !isHost) {
+    showToast("Seul l'hôte peut changer de carte.");
+    syncMapUI();
+    return;
+  }
   let ok = true;
   if (typeof hostSelectMap === "function") {
     try { if (hostSelectMap(id) === false) ok = false; } catch (e) { ok = false; }
-  } else if (typeof setActiveMap === "function") {
-    try { if (setActiveMap(id) === false) ok = false; } catch (e) { ok = false; }
+  } else {
+    ok = false;
   }
-  if (!ok) showToast("Impossible de sélectionner cette carte.");
+  if (!ok) {
+    showToast(phase === "playing"
+      ? "Impossible de changer de carte en pleine partie."
+      : "Impossible de sélectionner cette carte.");
+  }
   syncMapUI();
 }
 
@@ -661,9 +786,10 @@ function init() {
     try { if (typeof GMAudio.syncGame === "function") GMAudio.syncGame(); } catch (e) {}
   }
   syncAudioUI();
-  // Carte : peuplement du sélecteur depuis MAP_DEFS + changement d'hôte.
+  // Carte : peuplement des sélecteurs (lobby + salon) depuis MAP_DEFS + changement d'hôte.
   populateMapSelect();
   if (mapUi.select) mapUi.select.addEventListener("change", onMapSelectChange);
+  if (mapUi.roomSelect) mapUi.roomSelect.addEventListener("change", onMapSelectChange);
   syncMapUI();
   leaveBtn.addEventListener("click", backToLobby);
   startBtn.addEventListener("click", () => { if (isHost) startMatch(); });

@@ -548,6 +548,10 @@ input[type="text"]:focus { border-color: var(--accent); box-shadow: 0 0 0 3px rg
   background: rgba(255, 212, 94, 0.1); border: 1px solid rgba(255, 212, 94, 0.35);
 }
 
+/* --- Sélecteur de carte de l'hôte dans l'overlay de salon --- */
+.overlay-card #waitMapField { justify-content: center; margin: 0 0 14px; }
+.overlay-card #waitMapField select { flex: 0 1 190px; }
+
 @media (max-width: 760px) {
   .lobby-options { gap: 8px; padding: 8px 10px; }
   .map-field { flex-basis: 100%; }

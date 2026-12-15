@@ -10,7 +10,7 @@
       href="https://fonts.googleapis.com/css2?family=Creepster&family=Nunito:wght@400;600;800&display=swap"
       rel="stylesheet"
     />
-    <link rel="stylesheet" href="style.css" />
+    <link rel="stylesheet" href="style.css?v=20261215" />
     <!-- PeerJS : signalling WebRTC pour le multijoueur en ligne (serveur public gratuit) -->
     <script src="https://unpkg.com/peerjs@1.5.4/dist/peerjs.min.js"></script>
   </head>
@@ -58,6 +58,7 @@
             <li><b>Le Fantôme Or</b> (le créateur) est invisible sur l'écran des Traqueurs. Il se déplace, <b>dash</b> (brièvement visible) et charge une <b>vortex</b> pour assommer les Traqueurs — il faut désormais <b>3 coups de vortex</b> pour en venir à bout.</li>
             <li><b>Les Traqueurs</b> balayent la pièce avec leur lampe : la lumière <b>révèle et blesse</b> le fantôme. La batterie de la lampe se vide en continu.</li>
             <li>Un Traqueur assommé peut être <b>réveillé</b> par la lumière d'un coéquipier.</li>
+            <li><b>Contrôles identiques pour les deux rôles :</b> <b>ZQSD/WASD</b> ou flèches pour se déplacer, souris (ou doigt) pour viser. <b>Espace / clic gauche</b> (ou appui tactile) = action principale : <b>dash</b> pour le Fantôme, <b>lampe</b> maintenue pour les Traqueurs. <b>Maj / E / clic droit</b> (ou appui long / 2e doigt) = action secondaire : <b>vortex</b> maintenue pour le Fantôme, <b>esquive</b> pour les Traqueurs.</li>
             <li><b>Éclairs de lumière :</b> de brefs éclairs révèlent temporairement la position du fantôme aux Traqueurs, <b>sans lui faire de dégâts</b>.</li>
             <li><b>Batteries dorées ✨ :</b> rechargent la lampe à 100 % et la surchargent 8 s sans consommation. <b>Mega Cooking 🍗 :</b> un festin caché qui booste la vitesse (+30 %) et les talents du joueur qui le trouve pendant 12 s.</li>
             <li><b>Manoir plus grand, meublé et obstrué :</b> bibliothèques, tables, colonnes, canapés, cheminées et caisses bloquent les déplacements.</li>
@@ -120,6 +121,10 @@
               <h2 id="waitTitle">Salon</h2>
               <p id="waitMsg">En attente des joueurs…</p>
               <p id="waitMap" class="wait-map">Carte : —</p>
+              <label id="waitMapField" class="map-field hidden" for="waitMapSelect">
+                <span>Carte</span>
+                <select id="waitMapSelect" aria-label="Carte"></select>
+              </label>
               <ul id="waitPlayers" class="wait-players"></ul>
               <button id="startBtn" class="btn btn-primary hidden">Lancer la partie</button>
             </div>
@@ -208,11 +213,11 @@
       <div id="toast" class="toast hidden"></div>
     </section>
 
-    <script src="audio.js"></script>
-    <script src="config.js"></script>
-    <script src="net.js"></script>
-    <script src="sim.js"></script>
-    <script src="render.js"></script>
-    <script src="input.js"></script>
+    <script src="audio.js?v=20261215"></script>
+    <script src="config.js?v=20261215"></script>
+    <script src="net.js?v=20261215"></script>
+    <script src="sim.js?v=20261215"></script>
+    <script src="render.js?v=20261215"></script>
+    <script src="input.js?v=20261215"></script>
   </body>
 </html>

@@ -185,10 +185,21 @@ function getSelectedMapId() {
 function hostSelectMap(id) {
   const m = getMapDef(id);
   if (!m) return false;
-  // En salon/partie, seul l'hôte peut changer de carte (un invité ne doit pas désynchroniser la salle).
+  // Carte modifiable uniquement dans le menu ou le salon (pas en pleine partie).
+  if (phase !== "menu" && phase !== "room") return false;
+  // En salon, seul l'hôte peut changer de carte (un invité ne doit pas désynchroniser la salle).
   if (phase !== "menu" && !isHost) return false;
   selectedMapId = id;
   setActiveMap(id);
+  // En salon : repousser les joueurs déjà présents hors des obstacles/murs de la nouvelle carte.
+  if (phase === "room" && typeof players !== "undefined" && players) {
+    for (const pid in players) {
+      const p = players[pid];
+      if (!p) continue;
+      resolveObstacles(p, PLAYER_RADIUS);
+      p.rx = p.x; p.ry = p.y;
+    }
+  }
   if (typeof isHost !== "undefined" && isHost && typeof broadcastToAll === "function") {
     try { broadcastToAll({ type: "map", mapId: id }); } catch (e) {}
   }
@@ -198,9 +209,12 @@ function hostSelectMap(id) {
 /* Applique la carte choisie par l'hôte (invités : welcome, message "map", monde). */
 function applyMapFromHost(id) {
   if (!getMapDef(id)) return false;
-  if (ACTIVE_MAP && ACTIVE_MAP.id === id) return true;
-  if (!setActiveMap(id)) return false;
-  if (typeof resize === "function") { try { resize(); } catch (e) {} }
+  if (!(ACTIVE_MAP && ACTIVE_MAP.id === id)) {
+    if (!setActiveMap(id)) return false;
+    if (typeof resize === "function") { try { resize(); } catch (e) {} }
+  }
+  // Rafraîchir l'UI carte (sélecteurs + libellé du salon) sans jamais reboucler sur le réseau.
+  if (typeof syncMapUI === "function") { try { syncMapUI(); } catch (e) {} }
   return true;
 }
 function getGhostSpawn() {
@@ -271,7 +285,12 @@ const popups = [];               // {x,y,text,life,color}
 let running = false, lastNet = 0, lastTime = 0, muted = false, listTimer = 0;
 const mouse = { x: WORLD_W / 2, y: WORLD_H / 2, down: false, rightDown: false };
 const pressed = new Set();       // e.code + e.key (minuscule) → QWERTY & AZERTY
-let wantDash = false, wantSidestep = false;
+// Entrées unifiées : mêmes touches/gestes pour le Fantôme et le Traqueur.
+// Fronts (impulsions à consommer une seule fois) + états maintenus dérivés des sources
+// (Espace / clic gauche / appui = action principale ; Maj / E / clic droit / appui long = action secondaire).
+let primaryPressed = false;      // front montant action principale (dash fantôme / rien traqueur)
+let secondaryPressed = false;    // front montant action secondaire (rien fantôme / esquive traqueur)
+const TOUCH_LONG_PRESS_MS = 450; // délai avant qu'un appui tactile maintenu = action secondaire
 let scale = 1, offX = 0, offY = 0;
 
 /* ---------------- DOM ---------------- */

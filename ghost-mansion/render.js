@@ -1136,6 +1136,19 @@ function drawSparkle(x, y, r, color) {
   ctx.fill();
 }
 
+/* Chargeur d'illustrations des objets à ramasser (chemins relatifs à index.html) */
+function loadPickupImage(src) {
+  const entry = { img: new Image(), ready: false, failed: false };
+  entry.img.onload = () => { entry.ready = true; };
+  entry.img.onerror = () => { entry.failed = true; };
+  entry.img.src = src;
+  return entry;
+}
+const pickupImages = {
+  golden: loadPickupImage("assets/pickups/golden-battery.svg"),
+  mega: loadPickupImage("assets/pickups/mega-cooking.svg")
+};
+
 /* Icône de batterie dorée : toujours dessinée, même en mode effets réduits */
 function drawGoldenBatteryIcon(x, y, pul) {
   ctx.save();
@@ -1144,24 +1157,30 @@ function drawGoldenBatteryIcon(x, y, pul) {
   ctx.strokeStyle = "rgba(255,212,94,0.55)";
   ctx.lineWidth = 2;
   ctx.beginPath(); ctx.ellipse(0, 10, 19, 7.5, 0, 0, Math.PI * 2); ctx.stroke();
-  // batterie inclinée
-  ctx.save();
-  ctx.rotate(-0.28);
-  const bw = 22, bh = 12;
-  ctx.fillStyle = "#ffd45e";
-  rrectPath(-bw / 2, -bh / 2, bw, bh, 3); ctx.fill();
-  ctx.strokeStyle = "#5a3a08"; ctx.lineWidth = 1.5; ctx.stroke();
-  ctx.fillStyle = "#fff0b0";
-  ctx.fillRect(bw / 2, -bh * 0.28, 4, bh * 0.56);
-  ctx.strokeStyle = "#5a3a08"; ctx.lineWidth = 1.5;
-  ctx.strokeRect(bw / 2, -bh * 0.28, 4, bh * 0.56);
-  // éclair
-  ctx.fillStyle = "#3a2408";
-  ctx.beginPath();
-  ctx.moveTo(1, -6); ctx.lineTo(-4, 2); ctx.lineTo(0, 2); ctx.lineTo(-1, 7); ctx.lineTo(4, -1); ctx.lineTo(0, -1);
-  ctx.closePath(); ctx.fill();
-  ctx.restore();
-  // reflets / étincelles
+  const pic = pickupImages.golden;
+  if (pic && pic.ready && !pic.failed) {
+    // illustration vectorielle
+    ctx.drawImage(pic.img, -28, -28, 56, 56);
+  } else {
+    // repli procédural (chargement en cours ou asset indisponible)
+    ctx.save();
+    ctx.rotate(-0.28);
+    const bw = 22, bh = 12;
+    ctx.fillStyle = "#ffd45e";
+    rrectPath(-bw / 2, -bh / 2, bw, bh, 3); ctx.fill();
+    ctx.strokeStyle = "#5a3a08"; ctx.lineWidth = 1.5; ctx.stroke();
+    ctx.fillStyle = "#fff0b0";
+    ctx.fillRect(bw / 2, -bh * 0.28, 4, bh * 0.56);
+    ctx.strokeStyle = "#5a3a08"; ctx.lineWidth = 1.5;
+    ctx.strokeRect(bw / 2, -bh * 0.28, 4, bh * 0.56);
+    // éclair
+    ctx.fillStyle = "#3a2408";
+    ctx.beginPath();
+    ctx.moveTo(1, -6); ctx.lineTo(-4, 2); ctx.lineTo(0, 2); ctx.lineTo(-1, 7); ctx.lineTo(4, -1); ctx.lineTo(0, -1);
+    ctx.closePath(); ctx.fill();
+    ctx.restore();
+  }
+  // reflets / étincelles (toujours procéduraux, par-dessus l'image)
   drawSparkle(-11, -11, 3 + pul * 1.5, "#fff6d8");
   drawSparkle(11, -14, 2.5 + pul * 1.2, "#fff6d8");
   ctx.restore();
@@ -1177,27 +1196,34 @@ function drawMegaCookingIcon(x, y, pul) {
   ctx.strokeStyle = "rgba(255,179,71,0.6)";
   ctx.lineWidth = 2;
   ctx.beginPath(); ctx.ellipse(0, 12, 21, 8.5, 0, 0, Math.PI * 2); ctx.stroke();
-  // assiette
-  ctx.fillStyle = "#f6ead2";
-  ctx.beginPath(); ctx.arc(0, 0, 17, 0, Math.PI * 2); ctx.fill();
-  ctx.strokeStyle = "#ffb347"; ctx.lineWidth = 3;
-  ctx.beginPath(); ctx.arc(0, 0, 17, 0, Math.PI * 2); ctx.stroke();
-  ctx.strokeStyle = "rgba(90,50,20,0.35)"; ctx.lineWidth = 1;
-  ctx.beginPath(); ctx.arc(0, 0, 13, 0, Math.PI * 2); ctx.stroke();
-  // pilon de poulet
-  ctx.save();
-  ctx.rotate(-0.55);
-  ctx.strokeStyle = "#fff6e0"; ctx.lineWidth = 4; ctx.lineCap = "round";
-  ctx.beginPath(); ctx.moveTo(2, 0); ctx.lineTo(11, 0); ctx.stroke();
-  ctx.fillStyle = "#fff6e0";
-  ctx.beginPath(); ctx.arc(11.5, -2.4, 2.6, 0, Math.PI * 2); ctx.fill();
-  ctx.beginPath(); ctx.arc(11.5, 2.4, 2.6, 0, Math.PI * 2); ctx.fill();
-  ctx.fillStyle = "#d97a2b";
-  ctx.beginPath(); ctx.ellipse(-4, 0, 9, 7, 0, 0, Math.PI * 2); ctx.fill();
-  ctx.strokeStyle = "#7a3a10"; ctx.lineWidth = 1.5; ctx.stroke();
-  ctx.fillStyle = "#ffb347";
-  ctx.beginPath(); ctx.ellipse(-5.5, -2, 4.5, 2.6, -0.3, 0, Math.PI * 2); ctx.fill();
-  ctx.restore();
+  const pic = pickupImages.mega;
+  if (pic && pic.ready && !pic.failed) {
+    // illustration vectorielle
+    ctx.drawImage(pic.img, -29, -31, 58, 58);
+  } else {
+    // repli procédural (chargement en cours ou asset indisponible)
+    // assiette
+    ctx.fillStyle = "#f6ead2";
+    ctx.beginPath(); ctx.arc(0, 0, 17, 0, Math.PI * 2); ctx.fill();
+    ctx.strokeStyle = "#ffb347"; ctx.lineWidth = 3;
+    ctx.beginPath(); ctx.arc(0, 0, 17, 0, Math.PI * 2); ctx.stroke();
+    ctx.strokeStyle = "rgba(90,50,20,0.35)"; ctx.lineWidth = 1;
+    ctx.beginPath(); ctx.arc(0, 0, 13, 0, Math.PI * 2); ctx.stroke();
+    // pilon de poulet
+    ctx.save();
+    ctx.rotate(-0.55);
+    ctx.strokeStyle = "#fff6e0"; ctx.lineWidth = 4; ctx.lineCap = "round";
+    ctx.beginPath(); ctx.moveTo(2, 0); ctx.lineTo(11, 0); ctx.stroke();
+    ctx.fillStyle = "#fff6e0";
+    ctx.beginPath(); ctx.arc(11.5, -2.4, 2.6, 0, Math.PI * 2); ctx.fill();
+    ctx.beginPath(); ctx.arc(11.5, 2.4, 2.6, 0, Math.PI * 2); ctx.fill();
+    ctx.fillStyle = "#d97a2b";
+    ctx.beginPath(); ctx.ellipse(-4, 0, 9, 7, 0, 0, Math.PI * 2); ctx.fill();
+    ctx.strokeStyle = "#7a3a10"; ctx.lineWidth = 1.5; ctx.stroke();
+    ctx.fillStyle = "#ffb347";
+    ctx.beginPath(); ctx.ellipse(-5.5, -2, 4.5, 2.6, -0.3, 0, Math.PI * 2); ctx.fill();
+    ctx.restore();
+  }
   drawSparkle(11, -12, 3 + pul * 1.2, "#ffd45e");
   ctx.restore();
 }

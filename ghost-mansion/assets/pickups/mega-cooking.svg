@@ -1,0 +1,38 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 96 96" width="96" height="96" role="img" aria-label="Mega Cooking">
+  <defs>
+    <radialGradient id="mc-plate" cx="0.4" cy="0.35" r="0.75">
+      <stop offset="0" stop-color="#fffaf0"/>
+      <stop offset="0.7" stop-color="#f6ead2"/>
+      <stop offset="1" stop-color="#e2cfa8"/>
+    </radialGradient>
+    <linearGradient id="mc-meat" x1="0" y1="0" x2="1" y2="1">
+      <stop offset="0" stop-color="#ffb347"/>
+      <stop offset="0.55" stop-color="#e08a30"/>
+      <stop offset="1" stop-color="#c4661f"/>
+    </linearGradient>
+  </defs>
+  <!-- assiette -->
+  <circle cx="48" cy="52" r="34" fill="url(#mc-plate)" stroke="#ffb347" stroke-width="5"/>
+  <circle cx="48" cy="52" r="26" fill="none" stroke="#5a3214" stroke-opacity="0.28" stroke-width="2.5"/>
+  <!-- vapeur -->
+  <path d="M34 20 Q30 15 35 11" fill="none" stroke="#ffe2a8" stroke-width="3" stroke-linecap="round" opacity="0.85"/>
+  <path d="M58 18 Q54 13 59 9" fill="none" stroke="#ffe2a8" stroke-width="3" stroke-linecap="round" opacity="0.85"/>
+  <!-- pilon de poulet -->
+  <g transform="rotate(-38 48 52)">
+    <!-- os -->
+    <path d="M62 52 H76" fill="none" stroke="#fff6e0" stroke-width="8" stroke-linecap="round"/>
+    <circle cx="79" cy="47" r="5.5" fill="#fff6e0" stroke="#7a3a10" stroke-width="2.5"/>
+    <circle cx="79" cy="57" r="5.5" fill="#fff6e0" stroke="#7a3a10" stroke-width="2.5"/>
+    <path d="M62 52 H72" fill="none" stroke="#fff6e0" stroke-width="8" stroke-linecap="round"/>
+    <path d="M72 47 H74 M72 57 H74" fill="none" stroke="#fff6e0" stroke-width="8" stroke-linecap="round"/>
+    <!-- viande -->
+    <ellipse cx="44" cy="52" rx="21" ry="16" fill="url(#mc-meat)" stroke="#7a3a10" stroke-width="4"/>
+    <!-- dorure / reflet -->
+    <ellipse cx="40" cy="46" rx="10" ry="5.5" transform="rotate(-14 40 46)" fill="#ffe08a" opacity="0.7"/>
+    <!-- brillance -->
+    <path d="M32 57 Q36 62 43 63" fill="none" stroke="#7a3a10" stroke-opacity="0.35" stroke-width="3" stroke-linecap="round"/>
+  </g>
+  <!-- étincelles -->
+  <path d="M78 26 Q78 31 83 31 Q78 31 78 36 Q78 31 73 31 Q78 31 78 26 Z" fill="#ffd45e"/>
+  <path d="M15 44 Q15 48 19 48 Q15 48 15 52 Q15 48 11 48 Q15 48 15 44 Z" fill="#ffd45e"/>
+</svg>
